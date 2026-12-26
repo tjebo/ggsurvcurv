@@ -121,15 +121,26 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 #' @inheritParams geom_km
 #' @return A ggplot2 layer.
 #' @export
-#' @examples
+#' @examplesIf requireNamespace("dplyr", quietly = TRUE)
 #' library(ggplot2)
+#' library(dplyr)
 #'
-#' # Months until an event that is only noticed at a visit
-#' visits <- data.frame(
-#'   last_without = c(0, 3, 3, 6, 6, 9, 9, 12, 12, 15),
-#'   first_with = c(3, 6, 9, 9, 12, 12, NA, 15, NA, NA)
-#' )
-#' p <- ggplot(visits, aes(time = last_without, time2 = first_with))
+#' # Time until an enlarged liver was first noticed at a visit, in patients without
+#' # it at the start. One row per patient: the first visit with it, and the last
+#' # visit without it before that. Deaths count as censored.
+#' liver <- survival::pbcseq |>
+#'   filter(!is.na(hepato)) |>
+#'   group_by(id, trt) |>
+#'   filter(hepato[day == 0] == 0) |>
+#'   summarise(
+#'     first_with = min(Inf, day[hepato == 1]) / 365.25,
+#'     last_without = max(day[hepato == 0 & day / 365.25 < first_with]) / 365.25,
+#'     .groups = "drop"
+#'   ) |>
+#'   mutate(treatment = ifelse(trt == 1, "D-penicillamine", "Placebo"))
+#' liver
+#'
+#' p <- ggplot(liver, aes(time = last_without, time2 = first_with, colour = treatment))
 #' p + geom_icens()
 #' p + geom_icens(band = TRUE, ticks = TRUE)
 geom_icens <- function(mapping = NULL, data = NULL, stat = "icens",

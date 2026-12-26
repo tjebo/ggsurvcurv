@@ -50,17 +50,30 @@ Map the last time before the event to `time` and the first time after it to
 `time2`. Use `NA` in `time2` for right-censored and in `time` for left-censored
 observations.
 
+The `pbcseq` data in the survival package come from patients with a liver disease
+who were examined at repeated visits. How long did it take until an enlarged liver
+was first noticed, in patients without it at the start?
+
 
 ``` r
-set.seed(1)
-event <- rexp(100, rate = 0.1)
-visits <- data.frame(
-  last_without = pmin(floor(event / 3) * 3, 18),
-  first_with = ifelse(event < 18, ceiling(event / 3) * 3, NA)
-)
+library(dplyr)
 
-ggplot(visits, aes(time = last_without, time2 = first_with)) +
-  geom_icens(band = TRUE, ticks = TRUE)
+# One row per patient: the first visit with an enlarged liver, and the last visit
+# without it before that. Deaths count as censored.
+liver <- survival::pbcseq |>
+  filter(!is.na(hepato)) |>
+  group_by(id, trt) |>
+  filter(hepato[day == 0] == 0) |>
+  summarise(
+    first_with = min(Inf, day[hepato == 1]) / 365.25,
+    last_without = max(day[hepato == 0 & day / 365.25 < first_with]) / 365.25,
+    .groups = "drop"
+  ) |>
+  mutate(treatment = ifelse(trt == 1, "D-penicillamine", "Placebo"))
+
+q <- ggplot(liver, aes(time = last_without, time2 = first_with, colour = treatment))
+q + geom_icens(band = TRUE, ticks = TRUE) +
+  labs(x = "Years", y = "Without enlarged liver")
 ```
 
 ![plot of chunk icens](man/figures/README-icens-1.png)
@@ -106,7 +119,6 @@ p + geom_km(band = TRUE)
 p + geom_surv(band = TRUE)
 
 # Interval-censored data
-q <- ggplot(visits, aes(time = last_without, time2 = first_with))
 q + geom_icens(band = TRUE)
 # is equivalent to:
 q + geom_surv(method = "turnbull", band = TRUE)
@@ -123,7 +135,6 @@ If follow-up ends with the event, keep the last row of each individual:
 
 
 ``` r
-library(dplyr)
 long <- data.frame(
   patient = c("a", "a", "a", "b", "b", "c", "c", "c"),
   month = c(1, 2, 3, 1, 2, 1, 2, 3),

@@ -101,14 +101,6 @@ library(ggplot2)
 ggplot(survival::lung, aes(time = time, status = status)) +
   geom_surv(band = TRUE, ticks = TRUE)
 
-# Interval-censored data: Turnbull
-visits <- data.frame(
-  last_without = c(0, 3, 3, 6, 6, 9, 9, 12, 12, 15),
-  first_with = c(3, 6, 9, 9, 12, 12, NA, 15, NA, NA)
-)
-ggplot(visits, aes(time = last_without, time2 = first_with)) +
-  geom_surv(method = "turnbull", band = TRUE)
-
 \dontshow{if (requireNamespace("dplyr", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # Long format with several rows per individual: reduce to one row each
 library(dplyr)
@@ -147,15 +139,21 @@ followed |>
   ggplot(aes(time = time, status = status)) +
   geom_surv()
 
-# 3. Interval-censored: the first visit with the event, and the last visit
-# without it before that. Rows after the event are ignored.
-followed |>
-  group_by(patient) |>
+# 3. Interval-censored data from repeated visits: Turnbull
+# Time until an enlarged liver was first noticed at a visit, in patients without
+# it at the start. One row per patient: the first visit with it, and the last
+# visit without it before that. Deaths count as censored.
+liver <- survival::pbcseq |>
+  filter(!is.na(hepato)) |>
+  group_by(id, trt) |>
+  filter(hepato[day == 0] == 0) |>
   summarise(
-    first_with = min(Inf, month[event == 1]),
-    last_without = max(-Inf, month[event == 0 & month < first_with])
+    first_with = min(Inf, day[hepato == 1]) / 365.25,
+    last_without = max(day[hepato == 0 & day / 365.25 < first_with]) / 365.25,
+    .groups = "drop"
   ) |>
-  ggplot(aes(time = last_without, time2 = first_with)) +
-  geom_surv(method = "turnbull")
+  mutate(treatment = ifelse(trt == 1, "D-penicillamine", "Placebo"))
+ggplot(liver, aes(time = last_without, time2 = first_with, colour = treatment)) +
+  geom_surv(method = "turnbull", band = TRUE)
 \dontshow{\}) # examplesIf}
 }

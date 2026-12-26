@@ -5,8 +5,9 @@ Survival curves as ordinary ggplot2 layers:
 - `geom_km()` draws Kaplan-Meier curves for right-censored data.
 - `geom_icens()` draws Turnbull estimates for interval-censored data.
 - `geom_surv()` covers both, with `method = "km"` or `method = "turnbull"`.
+- `geom_risktable()` writes the number at risk.
 
-All of them can add a confidence band and ticks for censored observations. You keep
+The curves can have a confidence band and ticks for censored observations. You keep
 full control over scales, facets, themes and further layers.
 
 ## Installation
@@ -26,8 +27,9 @@ Map `time` and `status` (0/1, 1/2 or `FALSE`/`TRUE` for censored/event):
 library(ggsurvcurv)
 #> Loading required package: ggplot2
 lung <- survival::lung
+lung$sex <- factor(lung$sex, labels = c("Male", "Female"))
 
-p <- ggplot(lung, aes(time = time, status = status, colour = factor(sex)))
+p <- ggplot(lung, aes(time = time, status = status, colour = sex))
 p + geom_km()
 #> Did you include only one row per individual? See ?geom_surv
 #> Kaplan-Meier needs exact event times. For events between two time points, use method = "turnbull" or geom_icens()
@@ -43,6 +45,31 @@ p + geom_km(band = TRUE, ticks = TRUE)
 ```
 
 ![plot of chunk km-band](man/figures/README-km-band-1.png)
+
+## Number at risk
+
+`geom_risktable()` makes a second plot with the number at risk at each break of the x
+axis. Combine it with the curve using [patchwork](https://patchwork.data-imaginist.com/):
+
+
+``` r
+library(patchwork)
+
+curve <- p + geom_km(band = TRUE, ticks = TRUE)
+table <- p + geom_risktable(aes(y = sex)) + scale_y_discrete(limits = rev)
+
+curve / table + plot_layout(heights = c(5, 1)) &
+  scale_x_continuous(breaks = seq(0, 1000, 200))
+```
+
+![plot of chunk risktable](man/figures/README-risktable-1.png)
+
+`&` gives both plots the same axis, and the numbers follow its breaks. The table look
+comes from `theme_risktable()`, which is used by default. Change it by adding a
+`theme()`, or turn it off with `geom_risktable(theme = NULL)`.
+
+The number at risk is not defined for interval-censored data, so this is only for
+Kaplan-Meier curves.
 
 ## Interval-censored data
 
@@ -264,7 +291,7 @@ without fitting a model first.
 | [surviveR](https://CRAN.R-project.org/package=surviveR) | Adds ready-made layers for several models | Cox and parametric models |
 | [pammtools](https://CRAN.R-project.org/package=pammtools) | `geom_surv()` and `geom_hazard()` draw estimates that you supply | Piecewise exponential additive models |
 
-ggsurvcurv does not draw risk tables. Packages that plot a `survfit` object can also show
+Packages that plot a `survfit` object can also show
 interval-censored data if you fit the model yourself. `geom_icens()` does this directly
 from the data.
 

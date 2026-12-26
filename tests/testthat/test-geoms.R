@@ -154,6 +154,7 @@ test_that("a logical status gives the same curves as a numeric one", {
   same(aes())
   same(aes(colour = sex))
   same(aes(group = sex))
+  same(aes(colour = factor(sex, levels = c("2", "1"))))
   same(aes(group = ph.ecog))
   same(aes(colour = sex, linetype = ecog))
   same(aes(), facet_wrap(~sex))

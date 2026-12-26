@@ -11,7 +11,8 @@ Authors@R: c(
 Description: Draws survival curves as ordinary 'ggplot2' layers. One geom
     covers Kaplan-Meier curves for right-censored data and another covers
     Turnbull estimates for interval-censored data, both with optional
-    confidence bands and censoring ticks. Derived from the 'ggkm' package by
+    confidence bands and censoring ticks. A further geom adds the number at
+    risk. Derived from the 'ggkm' package by
     Michael C Sachs <https://github.com/sachsmc/ggkm>.
 URL: https://github.com/tjebo/ggsurvcurv
 BugReports: https://github.com/tjebo/ggsurvcurv/issues
@@ -26,6 +27,7 @@ Imports:
     utils
 Suggests:
     dplyr (>= 1.0.0),
+    patchwork,
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)

@@ -6,7 +6,7 @@
 \alias{ggsurvcurv-package}
 \title{ggsurvcurv: Survival Curve Geoms for 'ggplot2'}
 \description{
-Draws survival curves as ordinary 'ggplot2' layers. One geom covers Kaplan-Meier curves for right-censored data and another covers Turnbull estimates for interval-censored data, both with optional confidence bands and censoring ticks. Derived from the 'ggkm' package by Michael C Sachs \url{https://github.com/sachsmc/ggkm}.
+Draws survival curves as ordinary 'ggplot2' layers. One geom covers Kaplan-Meier curves for right-censored data and another covers Turnbull estimates for interval-censored data, both with optional confidence bands and censoring ticks. A further geom adds the number at risk. Derived from the 'ggkm' package by Michael C Sachs \url{https://github.com/sachsmc/ggkm}.
 }
 \seealso{
 Useful links:

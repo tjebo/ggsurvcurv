@@ -140,12 +140,15 @@ recode_status <- function(status) {
 # draw separate curves for TRUE and FALSE, so group again without status.
 ungroup_status <- function(data) {
   discrete <- names(data)[vapply(data, function(x) {
-    is.factor(x) || is.character(x) || is.logical(x)
+    # Discrete positions have already been converted to numbers
+    is.factor(x) || is.character(x) || is.logical(x) || inherits(x, "mapped_discrete")
   }, logical(1))]
   discrete <- setdiff(discrete, c("PANEL", "label", "group"))
   code <- function(columns) {
     if (length(columns) == 0) return(rep(-1L, nrow(data)))
-    columns <- lapply(data[columns], addNA)
+    columns <- lapply(data[columns], function(x) {
+      addNA(if (is.factor(x)) x else as.vector(x))
+    })
     as.integer(interaction(columns, drop = TRUE, lex.order = TRUE))
   }
   # Only replace the automatic groups, not a group set by the user

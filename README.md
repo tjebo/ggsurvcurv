@@ -1,105 +1,88 @@
-Calculate and Display Kaplan Meier Curves using ggplot2
-=======================================================
+# ggsurvcurv
 
-Installation
-------------
+Survival curves as ordinary ggplot2 layers. There are two geoms:
 
-This version of the package is not on CRAN. It can be installed with
+- `geom_km()` draws Kaplan-Meier curves for right-censored data.
+- `geom_icens()` draws Turnbull estimates for interval-censored data.
 
-    install.packages("ggplot2")
-    devtools::install_github("tjebo/ggsurvcurv")
+Both can add a confidence band and ticks for censored observations. You keep
+full control over scales, facets, themes and further layers.
 
-Basic usage
------------
+## Installation
 
-    library(ggsurvcurv)
 
-    ## Loading required package: ggplot2
+``` r
+# install.packages("remotes")
+remotes::install_github("tjebo/ggsurvcurv")
+```
 
-    ## Loading required package: survival
+## Kaplan-Meier curves
 
-    ## Loading required package: scales
+Map `time` and `status` (0/1 or 1/2 for censored/event):
 
-    ggplot(lung, aes(time = time, status = status)) + geom_km()
 
-![](README_files/figure-markdown_strict/unnamed-chunk-1-1.png)
+``` r
+library(ggsurvcurv)
+#> Loading required package: ggplot2
+lung <- survival::lung
 
-    ggplot(lung, aes(time = time, status = status)) + geom_km() + facet_wrap(~ sex)
+p <- ggplot(lung, aes(time = time, status = status, colour = factor(sex)))
+p + geom_km()
+```
 
-![](README_files/figure-markdown_strict/unnamed-chunk-1-2.png)
+![plot of chunk km](man/figures/README-km-1.png)
 
-    ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km()
+Switch on the band and the ticks:
 
-![](README_files/figure-markdown_strict/unnamed-chunk-1-3.png)
 
-Adding Tick marks
------------------
+``` r
+p + geom_km(band = TRUE, ticks = TRUE)
+```
 
-Tick marks are displayed at censoring times that are also not event
-times
+![plot of chunk km-band](man/figures/README-km-band-1.png)
 
-    ggplot(lung, aes(time = time, status = status)) + geom_km() + geom_kmticks()
+## Interval-censored data
 
-![](README_files/figure-markdown_strict/unnamed-chunk-2-1.png)
+Map the last time before the event to `time` and the first time after it to
+`time2`. Use `NA` in `time2` for right-censored and in `time` for left-censored
+observations.
 
-    ggplot(lung, aes(time = time, status = status)) + geom_km() + geom_kmticks(shape = 1)
 
-![](README_files/figure-markdown_strict/unnamed-chunk-2-2.png)
+``` r
+set.seed(1)
+event <- rexp(100, rate = 0.1)
+visits <- data.frame(
+  last_without = pmin(floor(event / 3) * 3, 18),
+  first_with = ifelse(event < 18, ceiling(event / 3) * 3, NA)
+)
 
-Adding confidence bands
------------------------
+ggplot(visits, aes(time = last_without, time2 = first_with)) +
+  geom_icens(band = TRUE, ticks = TRUE)
+```
 
-    ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km() + geom_kmband()
+![plot of chunk icens](man/figures/README-icens-1.png)
 
-![](README_files/figure-markdown_strict/unnamed-chunk-3-1.png)
+## Transformations
 
-    ggplot(lung, aes(time = time, status = status, fill = factor(sex), color = factor(sex))) + geom_km() + geom_kmband()
+`trans` can be `"event"`, `"cumhaz"`, `"cloglog"` or your own function:
 
-![](README_files/figure-markdown_strict/unnamed-chunk-3-2.png)
 
-    ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km() + geom_kmband(conf.int = .99)
+``` r
+p + geom_km(trans = "event", band = TRUE) + labs(y = "Cumulative events")
+```
 
-![](README_files/figure-markdown_strict/unnamed-chunk-3-3.png)
+![plot of chunk trans](man/figures/README-trans-1.png)
 
-    ggplot(lung, aes(time = time, status = status)) + geom_km() + geom_kmband(conf.int = .99) + facet_wrap(~ sex, labeller = "label_both")
-
-![](README_files/figure-markdown_strict/unnamed-chunk-3-4.png)
-
-Tranformations
---------------
-
-    ggplot(lung, aes(time = time, status = status)) + geom_km(trans = "cumhaz") + 
-      geom_kmticks(trans = "cumhaz") + geom_kmband(trans = "cumhaz") + ylab("Cumulative hazard")
-
-![](README_files/figure-markdown_strict/unnamed-chunk-4-1.png)
-
-    ggplot(lung, aes(time = time, status = status)) + geom_km(trans = "event") + 
-      geom_kmticks(trans = "event") + geom_kmband(trans = "event") + ylab("Cumulative Events (CDF)")
-
-![](README_files/figure-markdown_strict/unnamed-chunk-4-2.png)
-
-    ## proportional hazards -> parallel lines on cloglog scale
-    ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km(trans = "cloglog") + 
-      geom_kmticks(trans = "cloglog") + geom_kmband(trans = "cloglog") + ylab("Complementary Log-Log") + scale_x_log10()
-
-    ## Warning: Transformation introduced infinite values in continuous x-axis
-
-    ## Warning: Transformation introduced infinite values in continuous x-axis
-
-![](README_files/figure-markdown_strict/unnamed-chunk-4-3.png)
-
-Acknowledgements
-================
+## Acknowledgements
 
 ggsurvcurv started in 2020 as a fork of [ggkm](https://github.com/sachsmc/ggkm) by
-Michael C Sachs, who wrote the original Kaplan-Meier geoms and stats. It is now
-developed independently, with the original author still credited as an author. Please report
-problems with ggsurvcurv [here](https://github.com/tjebo/ggsurvcurv/issues), not to ggkm.
+Michael C Sachs, who wrote the original Kaplan-Meier geoms and stats and is
+credited as an author. It is now developed independently, so please report
+problems [here](https://github.com/tjebo/ggsurvcurv/issues), not to ggkm.
 
 The package builds on [ggplot2](https://ggplot2.tidyverse.org/) and
 [survival](https://CRAN.R-project.org/package=survival).
 
-License
-=======
+## License
 
 MIT, see [LICENSE.md](LICENSE.md). Copyright of the original ggkm code: Michael C Sachs.

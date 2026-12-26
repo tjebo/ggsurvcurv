@@ -1,71 +1,85 @@
 ---
-output: md_document
+output: github_document
 ---
 
-# Calculate and Display Kaplan Meier Curves using ggplot2
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.path = "man/figures/README-",
+  fig.width = 6, fig.height = 3.5, dpi = 150
+)
+```
+
+# ggsurvcurv
+
+Survival curves as ordinary ggplot2 layers. There are two geoms:
+
+- `geom_km()` draws Kaplan-Meier curves for right-censored data.
+- `geom_icens()` draws Turnbull estimates for interval-censored data.
+
+Both can add a confidence band and ticks for censored observations. You keep
+full control over scales, facets, themes and further layers.
 
 ## Installation
 
-This version of the package is not on CRAN. It can be installed with
-
-```{r instcran, eval = FALSE}
-install.packages("ggplot2")
-devtools::install_github("tjebo/ggsurvcurv")
+```{r, eval = FALSE}
+# install.packages("remotes")
+remotes::install_github("tjebo/ggsurvcurv")
 ```
 
-## Basic usage
+## Kaplan-Meier curves
 
-```{r}
+Map `time` and `status` (0/1 or 1/2 for censored/event):
+
+```{r km}
 library(ggsurvcurv)
-ggplot(lung, aes(time = time, status = status)) + geom_km()
-ggplot(lung, aes(time = time, status = status)) + geom_km() + facet_wrap(~ sex)
-ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km()
+lung <- survival::lung
+
+p <- ggplot(lung, aes(time = time, status = status, colour = factor(sex)))
+p + geom_km()
 ```
 
+Switch on the band and the ticks:
 
-## Adding Tick marks
-
-Tick marks are displayed at censoring times that are also not event times
-
-```{r}
-ggplot(lung, aes(time = time, status = status)) + geom_km() + geom_kmticks()
-ggplot(lung, aes(time = time, status = status)) + geom_km() + geom_kmticks(shape = 1)
-``` 
-
-## Adding confidence bands
-```{r}
-ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km() + geom_kmband()
-ggplot(lung, aes(time = time, status = status, fill = factor(sex), color = factor(sex))) + geom_km() + geom_kmband()
-
-ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km() + geom_kmband(conf.int = .99)
-
-ggplot(lung, aes(time = time, status = status)) + geom_km() + geom_kmband(conf.int = .99) + facet_wrap(~ sex, labeller = "label_both")
+```{r km-band}
+p + geom_km(band = TRUE, ticks = TRUE)
 ```
 
-## Tranformations
+## Interval-censored data
 
-```{r}
-ggplot(lung, aes(time = time, status = status)) + geom_km(trans = "cumhaz") + 
-  geom_kmticks(trans = "cumhaz") + geom_kmband(trans = "cumhaz") + ylab("Cumulative hazard")
-ggplot(lung, aes(time = time, status = status)) + geom_km(trans = "event") + 
-  geom_kmticks(trans = "event") + geom_kmband(trans = "event") + ylab("Cumulative Events (CDF)")
+Map the last time before the event to `time` and the first time after it to
+`time2`. Use `NA` in `time2` for right-censored and in `time` for left-censored
+observations.
 
-## proportional hazards -> parallel lines on cloglog scale
-ggplot(lung, aes(time = time, status = status, color = factor(sex))) + geom_km(trans = "cloglog") + 
-  geom_kmticks(trans = "cloglog") + geom_kmband(trans = "cloglog") + ylab("Complementary Log-Log") + scale_x_log10()
+```{r icens}
+set.seed(1)
+event <- rexp(100, rate = 0.1)
+visits <- data.frame(
+  last_without = pmin(floor(event / 3) * 3, 18),
+  first_with = ifelse(event < 18, ceiling(event / 3) * 3, NA)
+)
 
+ggplot(visits, aes(time = last_without, time2 = first_with)) +
+  geom_icens(band = TRUE, ticks = TRUE)
 ```
 
-# Acknowledgements
+## Transformations
+
+`trans` can be `"event"`, `"cumhaz"`, `"cloglog"` or your own function:
+
+```{r trans}
+p + geom_km(trans = "event", band = TRUE) + labs(y = "Cumulative events")
+```
+
+## Acknowledgements
 
 ggsurvcurv started in 2020 as a fork of [ggkm](https://github.com/sachsmc/ggkm) by
-Michael C Sachs, who wrote the original Kaplan-Meier geoms and stats. It is now
-developed independently, with the original author still credited as an author. Please report
-problems with ggsurvcurv [here](https://github.com/tjebo/ggsurvcurv/issues), not to ggkm.
+Michael C Sachs, who wrote the original Kaplan-Meier geoms and stats and is
+credited as an author. It is now developed independently, so please report
+problems [here](https://github.com/tjebo/ggsurvcurv/issues), not to ggkm.
 
 The package builds on [ggplot2](https://ggplot2.tidyverse.org/) and
 [survival](https://CRAN.R-project.org/package=survival).
 
-# License
+## License
 
 MIT, see [LICENSE.md](LICENSE.md). Copyright of the original ggkm code: Michael C Sachs.

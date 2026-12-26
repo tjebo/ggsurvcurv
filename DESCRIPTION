@@ -1,27 +1,30 @@
 Package: ggsurvcurv
 Type: Package
-Title: Survival Plots for ggplot2
-Version: 0.6.0
+Title: Survival Curve Geoms for 'ggplot2'
+Version: 0.7.0
 Authors@R: c(
     person("Tjebo F.C.", "Heeren", email = "tjebo@gmx.de", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0001-5297-2301")),
     person("Michael C", "Sachs", role = c("aut", "cph"),
            comment = "Author of the original 'ggkm' package, from which this package is derived")
     )
-Description: Adds geoms and stats to 'ggplot2' for drawing survival curves
-    as ordinary plot layers. Includes Kaplan-Meier curves with confidence bands
-    and censoring ticks, and curves for interval-censored data. Derived from the
-    'ggkm' package by Michael C Sachs <https://github.com/sachsmc/ggkm>.
+Description: Draws survival curves as ordinary 'ggplot2' layers. One geom
+    covers Kaplan-Meier curves for right-censored data and another covers
+    Turnbull estimates for interval-censored data, both with optional
+    confidence bands and censoring ticks. Derived from the 'ggkm' package by
+    Michael C Sachs <https://github.com/sachsmc/ggkm>.
 URL: https://github.com/tjebo/ggsurvcurv
 BugReports: https://github.com/tjebo/ggsurvcurv/issues
 License: MIT + file LICENSE
-LazyData: TRUE
 Encoding: UTF-8
 Depends:
     R (>= 3.5),
-    ggplot2,
-    survival,
-    scales
+    ggplot2 (>= 3.4.0)
 Imports:
-    grid
-RoxygenNote: 7.1.0
+    grid,
+    survival (>= 3.0)
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.0

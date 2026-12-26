@@ -1,204 +1,222 @@
-#' Add a Kaplan-Meier survival curve
+#' Kaplan-Meier curves
 #'
-#' @inheritParams ggplot2::geom_point
-#' @export
-#' @examples
-#' sex <- rbinom(250, 1, .5)
-#' df <- data.frame(time = exp(rnorm(250, mean = sex)), status = rbinom(250, 1, .75), sex = sex)
-#' ggplot(df, aes(time = time, status = status, color = factor(sex))) + geom_km()
-
-geom_icens <- function(mapping = NULL, data = NULL, stat = "icens",
-                    position = "identity", show.legend = NA,
-                    inherit.aes = TRUE, na.rm = TRUE, ...) {
-  ggplot2::layer(
-    geom = GeomStep, mapping = mapping, data = data, stat = stat,
-    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
-    params = list(na.rm = na.rm, ...)
-  )
-}
-
-#' Add a ticks to curve with interval censored data
+#' `geom_km()` estimates and draws a Kaplan-Meier curve for right-censored
+#' data. A confidence band and ticks for censored observations are part of the
+#' same layer and can be switched on with `band` and `ticks`.
 #'
-#' @inheritParams ggplot2::geom_point
-#' @export
-
-geom_icetic <- function(mapping = NULL, data = NULL, stat = "icetic",
-                         position = "identity", show.legend = NA,
-                         inherit.aes = TRUE, na.rm = TRUE, ...) {
-  ggplot2::layer(
-    geom = GeomKmticks, mapping = mapping, data = data, stat = stat,
-    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
-    params = list(na.rm = na.rm, ...)
-  )
-}
-
-#' Add a Kaplan-Meier survival curve
+#' For interval-censored data, see [geom_icens()].
 #'
 #' @section Aesthetics:
-#' \code{geom_km} understands the following aesthetics (required aesthetics
-#' are in bold):
-#' \itemize{
-#'   \item \strong{\code{x}} The survival/censoring times. This is automatically mapped by \link{stat_km}
-#'   \item \strong{\code{y}} The survival probability estimates. This is automatically mapped by \link{stat_km}
-#'   smallest level in sort order is assumed to be 0, with a warning
-#'   \item \code{alpha}
-#'   \item \code{color}
-#'   \item \code{linetype}
-#'   \item \code{size}
-#' }
+#' Required:
+#' * `time`: time of the event or of censoring.
+#' * `status`: numeric, either 0 = censored and 1 = event, or 1 = censored and
+#'   2 = event. The coding is determined once from all data in the layer. If
+#'   every value is 1, all observations are taken to be events.
 #'
-#' @inheritParams ggplot2::geom_point
-#' @seealso The default stat for this geom is \code{\link{stat_km}} see
-#'   that documentation for more options to control the underlying statistical transformation.
+#' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
+#' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
+#' colour of the curve.
+#'
+#' @section Computed variables:
+#' * `after_stat(time)`: time, starting at 0.
+#' * `after_stat(survival)`: estimate, after applying `trans`.
+#' * `after_stat(lower)`, `after_stat(upper)`: confidence limits, after applying
+#'   `trans`. Missing unless `band = TRUE`.
+#' * `after_stat(n.risk)`, `after_stat(n.event)`, `after_stat(n.censor)`: numbers
+#'   at risk, with an event, and censored.
+#'
+#' @inheritParams ggplot2::layer
+#' @param ... Other arguments passed on to [ggplot2::layer()], such as
+#'   `colour = "red"` or `linewidth = 1`.
+#' @param band Draw a pointwise confidence band?
+#' @param ticks Draw ticks at the times of right-censored observations?
+#' @param level Confidence level of the band.
+#' @param conf.type Type of confidence interval, see [survival::survfit.formula()].
+#' @param trans Transformation of the survival probability S. One of
+#'   `"identity"`, `"event"` (1 - S), `"cumhaz"` (-log(S)) or `"cloglog"`
+#'   (log(-log(S))), or a monotonic function. The axis title does not change with
+#'   the transformation, so set it with [ggplot2::labs()].
+#' @param survfit.args Named list of further arguments for
+#'   [survival::survfit.formula()], for example `list(start.time = 100)`.
+#' @param tick.shape,tick.size,tick.stroke,tick.colour Appearance of the ticks.
+#'   By default, ticks have the colour of the curve.
+#' @param na.rm If `FALSE`, missing values are removed with a warning. If `TRUE`,
+#'   they are removed silently.
+#' @return A ggplot2 layer.
 #' @export
 #' @examples
-#' sex <- rbinom(250, 1, .5)
-#' df <- data.frame(time = exp(rnorm(250, mean = sex)), status = rbinom(250, 1, .75), sex = sex)
-#' ggplot(df, aes(time = time, status = status, color = factor(sex))) + geom_km()
-
+#' library(ggplot2)
+#' lung <- survival::lung
+#'
+#' p <- ggplot(lung, aes(time = time, status = status, colour = factor(sex)))
+#' p + geom_km()
+#' p + geom_km(band = TRUE, ticks = TRUE)
+#'
+#' # Cumulative incidence of the event
+#' p + geom_km(trans = "event", band = TRUE) + labs(y = "Cumulative events")
 geom_km <- function(mapping = NULL, data = NULL, stat = "km",
-                    position = "identity", show.legend = NA,
-                    inherit.aes = TRUE, na.rm = TRUE, ...) {
-  ggplot2::layer(
-    geom = GeomStep, mapping = mapping, data = data, stat = stat,
+                    position = "identity", ..., band = FALSE, ticks = FALSE,
+                    level = 0.95, conf.type = "log", trans = "identity",
+                    survfit.args = list(), tick.shape = "|", tick.size = 3,
+                    tick.stroke = 0.5, tick.colour = NULL, na.rm = FALSE,
+                    show.legend = NA, inherit.aes = TRUE) {
+  layer(
+    geom = GeomKm, mapping = mapping, data = data, stat = stat,
     position = position, show.legend = show.legend, inherit.aes = inherit.aes,
-    params = list(na.rm = na.rm, ...)
+    params = list(
+      band = band, ticks = ticks, level = level, conf.type = conf.type,
+      trans = trans, survfit.args = survfit.args, tick.shape = tick.shape,
+      tick.size = tick.size, tick.stroke = tick.stroke,
+      tick.colour = tick.colour, na.rm = na.rm, ...
+    )
   )
 }
 
-#' Display Kaplan Meier Curve
+#' Survival curves for interval-censored data
 #'
-#' Kaplan Meier Curve
+#' `geom_icens()` estimates and draws a survival curve when events are only known
+#' to have happened within a time interval, for example between two visits. It
+#' uses Turnbull's estimator as implemented in [survival::survfit.formula()]. As
+#' in [geom_km()], the confidence band and the ticks are optional.
 #'
+#' The data do not determine how the curve falls within an interval. By
+#' convention of the survival package, it drops at the midpoint of the intervals
+#' where the estimate changes.
+#'
+#' @section Aesthetics:
+#' Required are `time` and `time2`, the last time before and the first time after
+#' the event:
+#'
+#' | Observation | `time` | `time2` |
+#' |---|---|---|
+#' | Interval-censored | start | end |
+#' | Exact event time | t | t |
+#' | Right-censored | t | `NA` or `Inf` |
+#' | Left-censored | `NA` or `-Inf` | t |
+#'
+#' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
+#' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
+#' colour of the curve.
+#'
+#' @inheritSection geom_km Computed variables
+#' @inheritParams geom_km
+#' @return A ggplot2 layer.
 #' @export
-#' @rdname geom_kmband
-
-GeomKmband <- ggplot2::ggproto("GeomKmband", Geom,
-  draw_group = function(data, scales, coordinates, ...) {
-    ribbon <- transform(data, colour = NA)
-    path <- transform(data, alpha = NA)
-
-    GeomRibbon$draw_group(ribbon, scales, coordinates)
-  },
-
-  required_aes = c("x", "ymin", "ymax"),
-  default_aes = ggplot2::aes(
-    colour = "black", fill = "grey60", size = .75,
-    linetype = 1, weight = 1, alpha = 0.4
-  ),
-
-  draw_key = draw_key_smooth
-)
-
-
-#' Display tick marks on a Kaplan Meier curve
+#' @examples
+#' library(ggplot2)
 #'
-#' Ticks are plotted at censoring times that are also not event times
+#' # Months until an event that is only noticed at a visit
+#' visits <- data.frame(
+#'   last_without = c(0, 3, 3, 6, 6, 9, 9, 12, 12, 15),
+#'   first_with = c(3, 6, 9, 9, 12, 12, NA, 15, NA, NA)
+#' )
+#' p <- ggplot(visits, aes(time = last_without, time2 = first_with))
+#' p + geom_icens()
+#' p + geom_icens(band = TRUE, ticks = TRUE)
+geom_icens <- function(mapping = NULL, data = NULL, stat = "icens",
+                       position = "identity", ..., band = FALSE, ticks = FALSE,
+                       level = 0.95, conf.type = "log", trans = "identity",
+                       survfit.args = list(), tick.shape = "|", tick.size = 3,
+                       tick.stroke = 0.5, tick.colour = NULL, na.rm = FALSE,
+                       show.legend = NA, inherit.aes = TRUE) {
+  geom_km(
+    mapping = mapping, data = data, stat = stat, position = position, ...,
+    band = band, ticks = ticks, level = level, conf.type = conf.type,
+    trans = trans, survfit.args = survfit.args, tick.shape = tick.shape,
+    tick.size = tick.size, tick.stroke = tick.stroke,
+    tick.colour = tick.colour, na.rm = na.rm, show.legend = show.legend,
+    inherit.aes = inherit.aes
+  )
+}
+
+#' ggproto objects
 #'
+#' `GeomKm` draws the curve, band and ticks for both [geom_km()] and
+#' [geom_icens()]. `StatKm` and `StatIcens` compute the estimates. They are
+#' exported so that other packages can extend them, see [ggplot2::ggproto()].
+#'
+#' @format NULL
+#' @usage NULL
+#' @keywords internal
+#' @name ggsurvcurv-ggproto
 #' @export
-#' @rdname geom_kmticks
-
-GeomKmticks <- ggplot2::ggproto("GeomKmticks", Geom,
-  draw_group = function(data, scales, coordinates, ...) {
-    showpoints <- data$n.censor > 0 & data$n.event == 0
-
-    coordsp <- coordinates$transform(data, scales)[showpoints, , drop = FALSE]
-
-    if (nrow(coordsp) == 0) {
-      grid::nullGrob()
-    } else {
-      grid::pointsGrob(
-        coordsp$x, coordsp$y,
-        pch = coordsp$shape,
-        gp = grid::gpar(
-          col = coordsp$colour,
-          fill = coordsp$fill,
-          alpha = coordsp$alpha,
-          fontsize = coordsp$size * .pt
-        )
-      )
-    }
-  },
-
+GeomKm <- ggproto("GeomKm", Geom,
   required_aes = c("x", "y"),
-  non_missing_aes = c("size", "shape"),
-  default_aes = ggplot2::aes(
-    shape = "|", colour = "black", size = 3,
-    alpha = 1, stroke = 0.5, fill = "black"
+  optional_aes = c("ymin", "ymax", "n.censor"),
+  default_aes = aes(
+    colour = "black", fill = NA, linewidth = 0.5, linetype = 1, alpha = 0.3
   ),
-  draw_key = draw_key_point
+  draw_group = function(data, panel_params, coord, band = FALSE, ticks = FALSE,
+                        tick.shape = "|", tick.size = 3, tick.stroke = 0.5,
+                        tick.colour = NULL) {
+    data <- data[order(data$x), , drop = FALSE]
+    steps <- stairstep(data)
+    grobs <- list()
+
+    if (band && all(c("ymin", "ymax") %in% names(data))) {
+      ribbon <- steps
+      ribbon$fill <- band_fill(data)[1]
+      ribbon$colour <- NA
+      grobs$band <- GeomRibbon$draw_panel(ribbon, panel_params, coord)
+    }
+    if (nrow(data) > 1) {
+      steps$alpha <- NA
+      grobs$curve <- GeomPath$draw_panel(steps, panel_params, coord)
+    }
+    if (ticks && any(data$n.censor > 0)) {
+      marks <- tick_data(
+        data[data$n.censor > 0, , drop = FALSE],
+        tick.shape, tick.size, tick.stroke, tick.colour
+      )
+      grobs$ticks <- GeomPoint$draw_panel(marks, panel_params, coord)
+    }
+    # No fixed name: grid keeps only one of several grobs with the same name
+    do.call(grobTree, unname(grobs))
+  },
+  draw_key = function(data, params, size) {
+    grobs <- list()
+    if (isTRUE(params$band)) {
+      rect <- data
+      rect$fill <- band_fill(data)
+      rect$colour <- NA
+      grobs$band <- draw_key_rect(rect, params, size)
+    }
+    line <- data
+    line$alpha <- NA
+    grobs$curve <- draw_key_path(line, params, size)
+    if (isTRUE(params$ticks)) {
+      marks <- tick_data(
+        data, params$tick.shape, params$tick.size, params$tick.stroke,
+        params$tick.colour
+      )
+      grobs$ticks <- draw_key_point(marks, params, size)
+    }
+    do.call(grobTree, unname(grobs))
+  }
 )
 
-
-
-#' Add confidence bands to a Kaplan-Meier survival curve
-#'
-#' @section Aesthetics:
-#' \code{geom_km} understands the following aesthetics (required aesthetics
-#' are in bold):
-#' \itemize{
-#'   \item \strong{\code{x}} The survival/censoring times. This is automatically mapped by \link{stat_km}
-#'   \item \strong{\code{y}} The survival probability estimates. This is automatically mapped by \link{stat_km}
-#'   smallest level in sort order is assumed to be 0, with a warning
-#'   \item \code{alpha}
-#'   \item \code{color}
-#'   \item \code{linetype}
-#'   \item \code{size}
-#' }
-#'
-#' @inheritParams ggplot2::geom_point
-#' @seealso The default stat for this geom is \code{\link{stat_kmband}} see
-#'   that documentation for more options to control the underlying statistical transformation.
-#' @export
-#' @examples
-#' sex <- rbinom(250, 1, .5)
-#' df <- data.frame(time = exp(rnorm(250, mean = sex)), status = rbinom(250, 1, .75), sex = sex)
-#' ggplot(df, aes(time = time, status = status, color = factor(sex))) + geom_km() + geom_kmband()
-
-geom_kmband <- function(mapping = NULL, data = NULL, stat = "kmband",
-                    position = "identity", show.legend = NA,
-                    inherit.aes = TRUE, na.rm = TRUE, ...) {
-  ggplot2::layer(
-    geom = GeomKmband, mapping = mapping, data = data, stat = stat,
-    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
-    params = list(na.rm = na.rm, ...)
-  )
+# The band takes the colour of the curve unless a fill is given
+band_fill <- function(data) {
+  ifelse(is.na(data$fill), data$colour, data$fill)
 }
 
+tick_data <- function(data, shape, size, stroke, colour) {
+  data$shape <- shape
+  data$size <- size
+  data$stroke <- stroke
+  if (!is.null(colour)) data$colour <- colour
+  data$fill <- data$colour
+  data$alpha <- NA
+  data
+}
 
-#' Add tick marks to a Kaplan-Meier survival curve
-#'
-#' Adds tickmarks at the times when there are censored observations but no events
-#'
-#' @section Aesthetics:
-#' \code{geom_kmticks} understands the following aesthetics (required aesthetics
-#' are in bold):
-#' \itemize{
-#'   \item \strong{\code{x}} The survival/censoring times. This is automatically mapped by \link{stat_km}
-#'   \item \strong{\code{y}} The survival probability estimates. This is automatically mapped by \link{stat_km}
-#'   smallest level in sort order is assumed to be 0, with a warning
-#'   \item \code{alpha}
-#'   \item \code{color}
-#'   \item \code{linetype}
-#'   \item \code{size}
-#' }
-#'
-#' @inheritParams ggplot2::geom_point
-#' @seealso The default stat for this geom is \code{\link{stat_kmticks}} see
-#'   that documentation for more options to control the underlying statistical transformation.
-#' @export
-#' @rdname geom_kmticks
-#' @examples
-#' sex <- rbinom(250, 1, .5)
-#' df <- data.frame(time = exp(rnorm(250, mean = sex)), status = rbinom(250, 1, .75), sex = sex)
-#' ggplot(df, aes(time = time, status = status, color = factor(sex))) + geom_km() + geom_kmticks()
-
-geom_kmticks <- function(mapping = NULL, data = NULL, stat = "kmticks",
-                    position = "identity", show.legend = NA,
-                    inherit.aes = TRUE, na.rm = TRUE, ...) {
-  ggplot2::layer(
-    geom = GeomKmticks, mapping = mapping, data = data, stat = stat,
-    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
-    params = list(na.rm = na.rm, ...)
-  )
+# Each estimate holds until the next time point
+stairstep <- function(data) {
+  n <- nrow(data)
+  if (n < 2) return(data)
+  value <- rep(seq_len(n), each = 2)[-2 * n]
+  out <- data[value, , drop = FALSE]
+  out$x <- data$x[rep(seq_len(n), each = 2)[-1]]
+  rownames(out) <- NULL
+  out
 }

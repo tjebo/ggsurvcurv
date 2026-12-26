@@ -1,499 +1,182 @@
-
-#' @importFrom ggplot2 layer aes ggproto
-#' @import scales
-#' @importFrom survival Surv survfit.formula
-#' @importFrom grid pointsGrob nullGrob unit gpar gList
-
-#' @rdname stat_km
+#' @rdname geom_km
+#' @param geom The geometric object used to display the estimates.
 #' @export
-StatKm <- ggplot2::ggproto("StatKm", Stat,
-  compute_group = function(data, scales, trans = "identity", firstx = 0, firsty = 1,
-                           type = "kaplan-meier", start.time = 0) {
-    sf <- survival::survfit.formula(survival::Surv(data$time, data$status) ~ 1,
-      se.fit = FALSE,
-      type = type, start.time = start.time
+stat_km <- function(mapping = NULL, data = NULL, geom = "km",
+                    position = "identity", ..., band = FALSE, level = 0.95,
+                    conf.type = "log", trans = "identity",
+                    survfit.args = list(), na.rm = FALSE, show.legend = NA,
+                    inherit.aes = TRUE) {
+  layer(
+    stat = StatKm, mapping = mapping, data = data, geom = geom,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(
+      band = band, level = level, conf.type = conf.type, trans = trans,
+      survfit.args = survfit.args, na.rm = na.rm, ...
     )
+  )
+}
 
-    transloc <- scales::as.trans(trans)$trans
+#' @rdname geom_icens
+#' @param geom The geometric object used to display the estimates.
+#' @export
+stat_icens <- function(mapping = NULL, data = NULL, geom = "km",
+                       position = "identity", ..., band = FALSE, level = 0.95,
+                       conf.type = "log", trans = "identity",
+                       survfit.args = list(), na.rm = FALSE, show.legend = NA,
+                       inherit.aes = TRUE) {
+  layer(
+    stat = StatIcens, mapping = mapping, data = data, geom = geom,
+    position = position, show.legend = show.legend, inherit.aes = inherit.aes,
+    params = list(
+      band = band, level = level, conf.type = conf.type, trans = trans,
+      survfit.args = survfit.args, na.rm = na.rm, ...
+    )
+  )
+}
 
-    if (is.null(sf$surv)) {
-      x <- rep(sf$time, 2)
-      sf$surv <- rep(1, length(x))
+#' @rdname ggsurvcurv-ggproto
+#' @format NULL
+#' @usage NULL
+#' @export
+StatKm <- ggproto("StatKm", Stat,
+  required_aes = c("time", "status"),
+  dropped_aes = c("time", "status"),
+  default_aes = aes(
+    x = after_stat(time), y = after_stat(survival),
+    ymin = after_stat(lower), ymax = after_stat(upper)
+  ),
+  setup_params = function(data, params) check_params(params),
+  setup_data = function(data, params) {
+    data$status <- recode_status(data$status)
+    data
+  },
+  compute_group = function(data, scales, band = FALSE, level = 0.95,
+                           conf.type = "log", trans = "identity",
+                           survfit.args = list()) {
+    survival_steps(
+      Surv(data$time, data$status), band, level, conf.type, trans, survfit.args
+    )
+  }
+)
+
+#' @rdname ggsurvcurv-ggproto
+#' @format NULL
+#' @usage NULL
+#' @export
+StatIcens <- ggproto("StatIcens", Stat,
+  # time and time2 are checked in setup_data(). As required_aes, ggplot2 would
+  # drop every row with a missing value, and these are the censored observations.
+  aesthetics = function(self) {
+    c(ggproto_parent(Stat, self)$aesthetics(), "time", "time2")
+  },
+  dropped_aes = c("time", "time2"),
+  default_aes = StatKm$default_aes,
+  setup_params = function(data, params) check_params(params),
+  setup_data = function(data, params) {
+    absent <- setdiff(c("time", "time2"), names(data))
+    if (length(absent) > 0) {
+      stop("stat_icens() requires the missing aesthetics: ",
+        paste(absent, collapse = ", "), call. = FALSE)
     }
+    if (!is.numeric(data$time) || !(is.numeric(data$time2) || all(is.na(data$time2)))) {
+      stop("`time` and `time2` must be numeric.", call. = FALSE)
+    }
+    data$time[!is.finite(data$time)] <- NA
+    data$time2 <- as.numeric(data$time2)
+    data$time2[!is.finite(data$time2)] <- NA
 
-    x <- c(firstx, sf$time)
-    y <- transloc(c(firsty, sf$surv))
-    y[y == -Inf] <- min(y[is.finite(y)])
-    y[y == Inf] <- max(y[is.finite(y)])
-
-    data.frame(time = x, survival = y)
+    empty <- is.na(data$time) & is.na(data$time2)
+    if (any(empty) && !isTRUE(params$na.rm)) {
+      warning("Removed ", sum(empty), " row(s) where both `time` and `time2` ",
+        "are missing.", call. = FALSE)
+    }
+    reversed <- !is.na(data$time) & !is.na(data$time2) & data$time > data$time2
+    if (any(reversed)) {
+      warning("Removed ", sum(reversed), " row(s) where `time` is later than ",
+        "`time2`.", call. = FALSE)
+    }
+    data[!empty & !reversed, , drop = FALSE]
   },
-
-  default_aes = ggplot2::aes(y = ..survival.., x = ..time..),
-  required_aes = c("time", "status")
-)
-
-#' @importFrom ggplot2 layer aes ggproto
-#' @import scales
-#' @importFrom survival Surv survfit.formula
-#' @importFrom grid pointsGrob nullGrob unit gpar gList
-#' @export
-StatIcens <- ggplot2::ggproto("StatIcens", Stat,
-  required_aes = c("time", "time2"),
-  default_aes = ggplot2::aes(y = ..survival.., x = ..time..),
-  compute_group = function(data, scales, params, trans = "identity", ...) {
-    fit_icens <- survival::survfit.formula(
-      survival::Surv(
-        time = data$time, time2 = data$time2,
-        type = "interval2"
-      ) ~ 1,
-      data = data, ...
+  compute_group = function(data, scales, band = FALSE, level = 0.95,
+                           conf.type = "log", trans = "identity",
+                           survfit.args = list()) {
+    survival_steps(
+      Surv(data$time, data$time2, type = "interval2"),
+      band, level, conf.type, trans, survfit.args
     )
-    transloc <- scales::as.trans(trans)$trans
-
-    y <- transloc(fit_icens$surv)
-    y[y == -Inf] <- min(y[is.finite(y)])
-    y[y == Inf] <- max(y[is.finite(y)])
-
-    data.frame(time = fit_icens$time, survival = fit_icens$surv)
-  },
-  compute_layer = function(self, data, params, layout) {
-    ggplot2:::check_required_aesthetics(self$required_aes, c(
-      names(data),
-      names(params)
-    ), snake_class(self))
-    data <- remove_missing(data, params$na.rm, "time",
-      ggplot2:::snake_class(self),
-      finite = TRUE
-    )
-    params <- params[intersect(names(params), self$parameters())]
-    args <- c(list(data = quote(data), scales = quote(scales)), params)
-    ggplot2:::dapply(data, "PANEL", function(data) {
-      scales <- layout$get_scales(data$PANEL[1])
-      tryCatch(do.call(self$compute_panel, args),
-        error = function(e) {
-          warning("Computation failed in `",
-            ggplot2:::snake_class(self),
-            "()`:\n", e$message,
-            call. = FALSE
-          )
-          ggplot2:::new_data_frame()
-        }
-      )
-    })
   }
 )
 
-
-## need to create a different stat for kmticks
-#' @importFrom ggplot2 layer aes ggproto
-#' @import scales
-#' @importFrom survival Surv survfit.formula
-#' @importFrom grid pointsGrob nullGrob unit gpar gList
-
-#' @rdname stat_kmband
-#' @export
-
-StatKmband <- ggplot2::ggproto("StatKmband", Stat,
-
-                               compute_group = function(data, scales, trans = "identity", firstx = 0, firsty = 1,
-                                                        type = "kaplan-meier", error = "tsiatis", conf.type = "log",
-                                                        conf.lower = "usual", start.time = 0, conf.int = 0.95) {
-
-                                 sf <- survival::survfit.formula(survival::Surv(data$time, data$status) ~ 1, se.fit = TRUE,
-                                                                 type = type, error = error, conf.type = conf.type,
-                                                                 conf.lower = conf.lower, start.time = start.time, conf.int = conf.int)
-
-                                 transloc <- scales::as.trans(trans)$trans
-                                 #x <- sf$time
-                                 if(is.null(sf$surv)) {
-                                   x <- rep(sf$time, 2)
-                                   sf$surv <- rep(1, length(x))
-                                 }
-
-                                 x <- c(firstx, sf$time)
-                                 y <- transloc(c(firsty, sf$surv))
-                                 y[y == -Inf] <- min(y[is.finite(y)])
-                                 y[y == Inf] <- max(y[is.finite(y)])
-
-                                 ymin <- transloc(c(firsty, sf$lower))
-                                 ymax <- transloc(c(firsty, sf$upper))
-
-                                 ymin[ymin == -Inf] <- min(ymin[is.finite(ymin)])
-                                 ymin[ymin == Inf] <- max(ymin[is.finite(ymin)])
-                                 ymax[ymax == -Inf] <- min(ymax[is.finite(ymax)])
-                                 ymax[ymax == Inf] <- max(ymax[is.finite(ymax)])
-
-
-                                 minstep <- dostep(x, ymin)
-                                 maxstep <- dostep(x, ymax)
-
-                                 a1 <- merge_steps(minstep, maxstep)
-
-                                 df.out <- data.frame(time = a1[[1]]$x,
-                                                      lower = a1[[1]]$y,
-                                                      upper = a1[[2]]$y)
-
-                                 df.out
-
-                               },
-
-                               default_aes = ggplot2::aes(ymin = ..lower.., ymax = ..upper.., x = ..time..),
-                               required_aes = c("time", "status")
-)
-
-#' Adds a Kaplan Meier Estimate of Survival
-
-#' @inheritParams ggplot2::stat_identity
-#' @param trans Transformation to apply to the survival probabilities. Defaults
-#'   to "identity". Other options include "event", "cumhaz", "cloglog", or
-#'   define your own using \link{trans_new}.
-#' @param firstx,firsty the starting point for the survival curves. By default,
-#'   the plot program obeys tradition by having the plot start at (0,1).
-#' @param ... Other arguments passed to \code{survival::survfit.formula}
-#' @export
-#'
-#' @rdname stat_icens
-#' @details
-#'
-#'
-
-stat_icens <- function(mapping = NULL, data = NULL, geom = "step",
-                    position = "identity", show.legend = NA, inherit.aes = TRUE,
-                    se = TRUE, trans = "identity",  ...) {
-  ggplot2::layer(
-    stat = StatIcens,
-    data = data,
-    mapping = mapping,
-    geom = geom,
-    position = position,
-    show.legend = show.legend,
-    inherit.aes = inherit.aes,
-    params = list(trans = trans, ...)
-  )
-
-}
-
-
-#' Adds a Kaplan Meier Estimate of Survival
-#'
-#' @section Aesthetics:
-#' \code{stat_km} understands the following aesthetics (required aesthetics
-#' are in bold):
-#' \itemize{
-#'   \item \strong{\code{time}} The survival times
-#'   \item \strong{\code{status}} The censoring indicator, see \link[survival]{Surv} for more information.
-#'   \item \code{alpha}
-#'   \item \code{color}
-#'   \item \code{linetype}
-#'   \item \code{size}
-#' }
-#'
-#' @inheritParams ggplot2::stat_identity
-#' @param trans Transformation to apply to the survival probabilities. Defaults
-#'   to "identity". Other options include "event", "cumhaz", "cloglog", or
-#'   define your own using \link{trans_new}.
-#' @param firstx,firsty the starting point for the survival curves. By default,
-#'   the plot program obeys tradition by having the plot start at (0,1).
-#' @param ... Other arguments passed to \code{survival::survfit.formula}
-#' @return a data.frame with additional columns: \item{x}{x in data}
-#'   \item{y}{Kaplan-Meier Survival Estimate at x}
-#' @export
-#'
-#' @rdname stat_km
-#' @details
-#'
-#' This stat is for computing the confidence intervals for the Kaplan-Meier survival estimate for
-#' right-censored data. It requires the aesthetic mapping \code{x} for the
-#' observation times and \code{status} which indicates the event status,
-#' 0=alive, 1=dead or 1/2 (2=death). Logical status is not supported.
-#'
-#'
-#' @examples
-#' sex <- rbinom(250, 1, .5)
-#' df <- data.frame(time = exp(rnorm(250, mean = sex)), status = rbinom(250, 1, .75), sex = sex)
-#' ggplot(df, aes(time = time, status = status, color = factor(sex))) +
-#'  stat_km()
-#'
-#' ## Examples illustrating the options passed to survfit.formula
-#'
-#' p1 <- ggplot(df, aes(time = time, status = status))
-#' p1 + stat_km()
-#' p1 + stat_km(trans = "cumhaz")
-#' # cloglog plots also log transform the time axis
-#' p1 + stat_km(trans = "cloglog") + scale_x_log10()
-#' p1 + stat_km(type = "fleming-harrington")
-#' p1 + stat_km(start.time = 5)
-#'
-
-stat_km <- function(mapping = NULL, data = NULL, geom = "step",
-                    position = "identity", show.legend = NA, inherit.aes = TRUE,
-                    se = TRUE, trans = "identity", firstx = 0, firsty = 1,
-                    type = "kaplan-meier", start.time = 0) {
-  ggplot2::layer(
-    stat = StatKm,
-    data = data,
-    mapping = mapping,
-    geom = geom,
-    position = position,
-    show.legend = show.legend,
-    inherit.aes = inherit.aes,
-    params = list(trans = trans, firstx = firstx, firsty = firsty,
-                  type = type, start.time = start.time)
-  )
-
-}
-
-
-
-#' Adds confidence bands to a Kaplan Meier Estimate of Survival
-#'
-#' @section Aesthetics:
-#' \code{stat_kmband} understands the following aesthetics (required aesthetics
-#' are in bold):
-#' \itemize{
-#'   \item \strong{\code{time}} The survival times
-#'   \item \strong{\code{status}} The censoring indicator, see \link[survival]{Surv} for more information.
-#'   \item \code{alpha}
-#'   \item \code{color}
-#'   \item \code{linetype}
-#'   \item \code{size}
-#' }
-#'
-#' @inheritParams ggplot2::stat_identity
-#' @param \code{conf.int} to control significance level which is 0.95 by default
-#' @param trans Transformation to apply to the survival probabilities. Defaults
-#'   to "identity". Other options include "event", "cumhaz", "cloglog", or
-#'   define your own using \link{trans_new}.
-#' @param firstx,firsty the starting point for the survival curves. By default,
-#'   the plot program obeys tradition by having the plot start at (0,1).
-#' @param ... Other arguments passed to \code{survival::survfit.formula}
-#' @return a data.frame with additional columns: \item{x}{x in data}
-#'   \item{ymin}{Lower confidence
-#'   limit of KM curve, if \code{se = TRUE}} \item{ymax}{Upper confidence limit
-#'   of KM curve}
-#' @export
-#'
-#' @rdname stat_kmband
-#' @details
-#'
-#' This stat is for computing the confidence intervals for the Kaplan-Meier survival estimate for
-#' right-censored data. It requires the aesthetic mapping \code{x} for the
-#' observation times and \code{status} which indicates the event status,
-#' 0=alive, 1=dead or 1/2 (2=death). Logical status is not supported.
-#'
-#' @examples
-#' sex <- rbinom(250, 1, .5)
-#' df <- data.frame(time = exp(rnorm(250, mean = sex)), status = rbinom(250, 1, .75), sex = sex)
-#' ggplot(df, aes(time = time, status = status, color = factor(sex))) +
-#'  stat_km()
-#'
-#' ## Examples illustrating the options passed to survfit.formula
-#'
-#' p1 <- ggplot(df, aes(time = time, status = status))
-#' p1 + stat_km() + stat_kmband(conf.int = .99)
-#' p1 + stat_km() + stat_kmband(error = "tsiatis")
-#' p1 + stat_km() + stat_km(conf.type = "log-log")
-#'
-
-stat_kmband <- function(mapping = NULL, data = NULL, geom = "kmband",
-                    position = "identity", show.legend = NA, inherit.aes = TRUE,
-                    trans = "identity", firstx = 0, firsty = 1,
-                    type = "kaplan-meier", error = "tsiatis", conf.type = "log",
-                    conf.lower = "usual", start.time = 0, conf.int = 0.95) {
-  ggplot2::layer(
-    stat = StatKmband,
-    data = data,
-    mapping = mapping,
-    geom = geom,
-    position = position,
-    show.legend = show.legend,
-    inherit.aes = inherit.aes,
-    params = list(trans = trans, firstx = firstx, firsty = firsty,
-                  type = type, error = error, conf.type = conf.type,
-                  conf.lower = conf.lower, start.time = start.time, conf.int = conf.int)
-  )
-
-}
-
-
-
-#' Compute locations for tick marks
-#'
-#' Tick marks are plotted where there are censoring times that are also not event times
-#'
-#' @rdname stat_kmticks
-#' @export
-
-StatKmticks <- ggplot2::ggproto("StatKmticks", Stat,
-
-                  compute_group = function(data, scales, trans = "identity", ...) {
-
-                    sf <- survival::survfit.formula(survival::Surv(data$time, data$status) ~ 1, se.fit = FALSE, ...)
-                    trans <- scales::as.trans(trans)$trans
-
-                    sf.df <- data.frame(time = sf$time,
-                                        survival = trans(sf$surv),
-                                        n.risk = sf$n.risk,
-                                        n.censor = sf$n.censor,
-                                        n.event = sf$n.event)
-
-                    sf.df
-
-                  },
-
-                  default_aes = aes(y = ..survival.., x = ..time..),
-                  required_aes = c("time", "status")
-
-
-)
-
-
-
-#' Adds tick marks to a Kaplan Meier Estimate of Survival
-#'
-#' @section Aesthetics:
-#' \code{stat_kmticks} understands the following aesthetics (required aesthetics
-#' are in bold):
-#' \itemize{
-#'   \item \strong{\code{time}} The survival times
-#'   \item \strong{\code{status}} The censoring indicator, see \link[survival]{Surv} for more information.
-#'   \item \code{alpha}
-#'   \item \code{color}
-#'   \item \code{linetype}
-#'   \item \code{size}
-#' }
-#'
-#' @seealso \link{stat_km}
-#' @inheritParams ggplot2::stat_identity
-#' @param trans Transformation to apply to the survival probabilities. Defaults
-#'   to "identity". Other options include "event", "cumhaz", "cloglog", or
-#'   define your own using \link{trans_new}.
-#' @param ... Other arguments passed to \code{survival::survfit.formula}
-#' @return a data.frame with additional columns: \item{x}{x in data}
-#'   \item{y}{Kaplan-Meier Survival Estimate at x}
-#' @export
-#' @rdname stat_kmticks
-#'
-#' @details
-#'
-#' This stat is for computing the tick marks for a Kaplan-Meier survival estimate for
-#' right-censored data. The tick marks will appear at each censoring time which is also
-#' not a death time, which is the default for \link{plot.survfit}.
-#' It requires the aesthetic mapping \code{x} for the
-#' observation times and \code{status} which indicates the event status,
-#' normally 0=alive, 1=dead. Other choices are TRUE/FALSE (TRUE = death) or 1/2
-#' (2=death).
-#'
-#' @examples
-#' sex <- rbinom(250, 1, .5)
-#' df <- data.frame(time = exp(rnorm(250, mean = sex)), status = rbinom(250, 1, .75), sex = sex)
-#' ggplot(df, aes(time = time, status = status, color = factor(sex))) +
-#'  stat_km() + stat_kmticks()
-#'
-
-
-stat_kmticks <- function(mapping = NULL, data = NULL, geom = "kmticks",
-                    position = "identity", show.legend = NA, inherit.aes = TRUE, trans, ...) {
-  ggplot2::layer(
-    stat = StatKmticks,
-    data = data,
-    mapping = mapping,
-    geom = geom,
-    position = position,
-    show.legend = show.legend,
-    inherit.aes = inherit.aes,
-    params = list(...)
-  )
-
-}
-
-
-#' Compute locations for tick marks
-#'
-#' Tick marks are plotted where there are censoring times that are also not event times
-#'
-#' @rdname stat_kmticks
-#' @export
-
-StatIcetic <- ggplot2::ggproto("StatIcetic", Stat,
-  default_aes = ggplot2::aes(y = ..survival.., x = ..time..),
-  required_aes = c("time", "time2"),
-  compute_group = function(data, scales, trans = "identity", ...) {
-    fit_icens <- survival::survfit.formula(
-      survival::Surv(
-        time = data$time, time2 = data$time2,
-        type = "interval2"
-      ) ~ 1,
-      data = data, ...
-    )
-
-    trans <- scales::as.trans(trans)$trans
-
-    fit_icens.df <- data.frame(
-      time = fit_icens$time,
-      survival = trans(fit_icens$surv),
-      n.risk = fit_icens$n.risk,
-      n.censor = fit_icens$n.censor,
-      n.event = fit_icens$n.event
-    )
-
-    fit_icens.df
-  },
-  compute_layer = function(self, data, params, layout) {
-    ggplot2:::check_required_aesthetics(self$required_aes, c(
-      names(data),
-      names(params)
-    ), snake_class(self))
-    data <- remove_missing(data, params$na.rm, "time",
-                           ggplot2:::snake_class(self),
-                           finite = TRUE
-    )
-    params <- params[intersect(names(params), self$parameters())]
-    args <- c(list(data = quote(data), scales = quote(scales)), params)
-    ggplot2:::dapply(data, "PANEL", function(data) {
-      scales <- layout$get_scales(data$PANEL[1])
-      tryCatch(do.call(self$compute_panel, args),
-               error = function(e) {
-                 warning("Computation failed in `",
-                         ggplot2:::snake_class(self),
-                         "()`:\n", e$message,
-                         call. = FALSE
-                 )
-                 ggplot2:::new_data_frame()
-               }
-      )
-    })
+check_params <- function(params) {
+  level <- params$level
+  if (!is.null(level) &&
+    !(is.numeric(level) && length(level) == 1 && level > 0 && level < 1)) {
+    stop("`level` must be a single number between 0 and 1.", call. = FALSE)
   }
-)
-
-
-
-#' Adds tick marks to a Kaplan Meier Estimate of Survival
-#'
-#' @inheritParams ggplot2::stat_identity
-#' @param trans Transformation to apply to the survival probabilities. Defaults
-#'   to "identity". Other options include "event", "cumhaz", "cloglog", or
-#'   define your own using \link{trans_new}.
-#' @param ... Other arguments passed to \code{survival::survfit.formula}
-#' @return a data.frame with additional columns: \item{x}{x in data}
-#'   \item{y}{Kaplan-Meier Survival Estimate at x}
-#' @export
-#' @rdname stat_icetic
-
-stat_icetic <- function(mapping = NULL, data = NULL, geom = "kmticks",
-                         position = "identity", show.legend = NA, inherit.aes = TRUE, trans, ...) {
-  ggplot2::layer(
-    stat = StatIcetic,
-    data = data,
-    mapping = mapping,
-    geom = geom,
-    position = position,
-    show.legend = show.legend,
-    inherit.aes = inherit.aes,
-    params = list(...)
-  )
-
+  if (!is.null(params$trans)) survival_trans(params$trans)
+  params
 }
 
+# Returns 0 = censored, 1 = event. Needs the data of all groups: a group in which
+# everyone is censored looks like a group of events if 1/2 coding is not known.
+recode_status <- function(status) {
+  if (!is.numeric(status)) {
+    stop("`status` must be numeric: 0/1 or 1/2 (censored/event). ",
+      "Convert logical values with as.numeric().", call. = FALSE)
+  }
+  values <- unique(status[!is.na(status)])
+  if (all(values %in% c(0, 1))) return(status)
+  if (all(values %in% c(1, 2))) return(status - 1)
+  stop("`status` must be coded as 0/1 or 1/2 (censored/event).", call. = FALSE)
+}
 
+survival_trans <- function(trans) {
+  if (is.function(trans)) return(trans)
+  known <- list(
+    identity = function(s) s,
+    event = function(s) 1 - s,
+    cumhaz = function(s) -log(s),
+    cloglog = function(s) log(-log(s))
+  )
+  if (!is.character(trans) || length(trans) != 1 || !trans %in% names(known)) {
+    stop("`trans` must be a function or one of ",
+      paste0('"', names(known), '"', collapse = ", "), ".", call. = FALSE)
+  }
+  known[[trans]]
+}
+
+survival_steps <- function(surv, band, level, conf.type, trans, survfit.args) {
+  args <- list(
+    formula = surv ~ 1, se.fit = band, conf.int = level, conf.type = conf.type
+  )
+  args[names(survfit.args)] <- survfit.args
+  # survfit0() adds the starting point, where survival is 1
+  fit <- survfit0(do.call(survfit, args))
+  f <- survival_trans(trans)
+
+  out <- data.frame(
+    time = fit$time, survival = f(fit$surv), n.risk = fit$n.risk,
+    n.event = fit$n.event, n.censor = fit$n.censor,
+    # The default mapping needs these columns even without a band
+    lower = NA_real_, upper = NA_real_
+  )
+  if (band) {
+    # Decreasing transformations swap the limits
+    limits <- cbind(f(fit$lower), f(fit$upper))
+    out$lower <- carry_forward(pmin(limits[, 1], limits[, 2]), is.na)
+    out$upper <- carry_forward(pmax(limits[, 1], limits[, 2]), is.na)
+  }
+
+  # Some transformations are infinite at S = 1 or S = 0. Start the curve at the
+  # first finite value, and extend the last finite value to the end.
+  first <- which(is.finite(out$survival))[1]
+  if (is.na(first)) return(out[0, ])
+  out <- out[first:nrow(out), ]
+  out$survival <- carry_forward(out$survival, function(x) !is.finite(x))
+  out
+}
+
+carry_forward <- function(x, missing) {
+  for (i in seq_along(x)[-1]) if (missing(x[i])) x[i] <- x[i - 1]
+  x
+}

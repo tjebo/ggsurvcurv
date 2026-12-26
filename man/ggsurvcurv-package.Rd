@@ -22,7 +22,7 @@ Useful links:
 Authors:
 \itemize{
   \item Tjebo F.C. Heeren \email{tjebo@gmx.de} (\href{https://orcid.org/0000-0001-5297-2301}{ORCID}) [copyright holder]
-  \item Michael C Sachs (Author of the original 'ggkm' package, from which this package is derived) [copyright holder]
+  \item Michael C Sachs (Author of the original 'ggkm' package, from which this package is derived)
 }
 
 }

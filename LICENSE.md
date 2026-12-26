@@ -1,8 +1,8 @@
 # MIT License
 
-Copyright (c) 2016 Michael C Sachs (original ggkm code)
-
 Copyright (c) 2020-2026 Tjebo F.C. Heeren
+
+Copyright (c) 2016 Michael C Sachs (original ggkm code, in the git history of this repository)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

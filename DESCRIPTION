@@ -5,7 +5,7 @@ Version: 0.7.0
 Authors@R: c(
     person("Tjebo F.C.", "Heeren", email = "tjebo@gmx.de", role = c("aut", "cre", "cph"),
            comment = c(ORCID = "0000-0001-5297-2301")),
-    person("Michael C", "Sachs", role = c("aut", "cph"),
+    person("Michael C", "Sachs", role = "aut",
            comment = "Author of the original 'ggkm' package, from which this package is derived")
     )
 Description: Draws survival curves as ordinary 'ggplot2' layers. One geom

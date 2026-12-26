@@ -220,4 +220,4 @@ The package builds on [ggplot2](https://ggplot2.tidyverse.org/) and
 
 ## License
 
-MIT, see [LICENSE.md](LICENSE.md). Copyright of the original ggkm code: Michael C Sachs.
+MIT, see [LICENSE.md](LICENSE.md).

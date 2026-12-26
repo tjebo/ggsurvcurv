@@ -14,7 +14,8 @@ inform_assumptions <- function(km) {
   if (km) {
     inform_once("km", paste(
       "Kaplan-Meier needs exact event times.",
-      "For events between two time points, use geom_icens()"
+      "For events between two time points,",
+      "use method = \"turnbull\" or geom_icens()"
     ))
   }
 }

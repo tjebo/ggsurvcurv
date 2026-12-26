@@ -30,7 +30,7 @@ lung <- survival::lung
 p <- ggplot(lung, aes(time = time, status = status, colour = factor(sex)))
 p + geom_km()
 #> Did you include only one row per individual? See ?geom_surv
-#> Kaplan-Meier needs exact event times. For events between two time points, use geom_icens()
+#> Kaplan-Meier needs exact event times. For events between two time points, use method = "turnbull" or geom_icens()
 ```
 
 ![plot of chunk km](man/figures/README-km-1.png)

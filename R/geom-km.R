@@ -170,7 +170,8 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 #'
 #' Without any intervals, the data are right-censored and the result is the same as with
 #' [geom_km()]. [survival::survfit()] itself gives a slightly different curve in this
-#' case, because it counts one individual too many (seen in survival 3.8-6).
+#' case, because it counts one individual too many (seen in survival 3.8-6,
+#' [reported](https://github.com/therneau/survival/issues/378)).
 #'
 #' @section Aesthetics:
 #' Required are `time` and `time2`, the last time before and the first time after

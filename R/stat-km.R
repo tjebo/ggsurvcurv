@@ -115,6 +115,7 @@ StatIcens <- ggproto("StatIcens", Stat,
 # the curve, its confidence limits and the number at risk slightly wrong. The same happens if the only other
 # observations are left-censored before all others. survfit() takes these as events at
 # `time2`, so they can be treated as such here.
+# Reported: https://github.com/therneau/survival/issues/378
 interval_surv <- function(time, time2) {
   left <- is.na(time)
   right <- is.na(time2)

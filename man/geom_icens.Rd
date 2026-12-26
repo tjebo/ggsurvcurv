@@ -146,7 +146,8 @@ was observed are treated as having the event at \code{time2}.
 
 Without any intervals, the data are right-censored and the result is the same as with
 \code{\link[=geom_km]{geom_km()}}. \code{\link[survival:survfit]{survival::survfit()}} itself gives a slightly different curve in this
-case, because it counts one individual too many (seen in survival 3.8-6).
+case, because it counts one individual too many (seen in survival 3.8-6,
+\href{https://github.com/therneau/survival/issues/378}{reported}).
 }
 \section{Aesthetics}{
 

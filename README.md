@@ -96,13 +96,19 @@ with these practical differences:
 For the same type of band, use
 `geom_icens(band = TRUE, survfit.args = list(robust = FALSE))`.
 
-`geom_surv()` lets you choose the estimator with an argument. These two are
-equivalent:
+`geom_surv()` lets you choose the estimator with an argument. The two lines in each
+pair are equivalent:
 
 
 ``` r
+# Right-censored data. method = "km" is the default
 p + geom_km(band = TRUE)
-p + geom_surv(method = "km", band = TRUE)
+p + geom_surv(band = TRUE)
+
+# Interval-censored data
+q <- ggplot(visits, aes(time = last_without, time2 = first_with))
+q + geom_icens(band = TRUE)
+q + geom_surv(method = "turnbull", band = TRUE)
 ```
 
 ## One row per individual

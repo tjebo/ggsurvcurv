@@ -19,7 +19,7 @@ remotes::install_github("tjebo/ggsurvcurv")
 
 ## Kaplan-Meier curves
 
-Map `time` and `status` (0/1 or 1/2 for censored/event):
+Map `time` and `status` (0/1, 1/2 or `FALSE`/`TRUE` for censored/event):
 
 
 ``` r
@@ -126,13 +126,13 @@ q + geom_surv(method = "turnbull", band = TRUE)
 
 ## Coding of `status`
 
-Use 0 = censored and 1 = event, or 1 = censored and 2 = event. If in doubt, state
-what counts as an event:
+`status` can be 0/1, 1/2 or `FALSE`/`TRUE` for censored/event. If in doubt, state what
+counts as an event:
 
 
 ``` r
 # survival::pbc has 0 = censored, 1 = transplant, 2 = dead
-ggplot(survival::pbc, aes(time = time, status = as.numeric(status == 2))) +
+ggplot(survival::pbc, aes(time = time, status = status == 2)) +
   geom_km()
 ```
 

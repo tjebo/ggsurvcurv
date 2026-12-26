@@ -63,7 +63,7 @@
 #'   geom_surv(band = TRUE, ticks = TRUE)
 #'
 #' # More than two status values: state what counts as an event (here, death)
-#' ggplot(survival::pbc, aes(time = time, status = as.numeric(status == 2))) +
+#' ggplot(survival::pbc, aes(time = time, status = status == 2)) +
 #'   geom_surv()
 #'
 #' @examplesIf requireNamespace("dplyr", quietly = TRUE)

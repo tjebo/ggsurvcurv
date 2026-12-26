@@ -17,6 +17,7 @@
 * Ticks also mark censored observations at times when an event occurred.
 * `firstx`, `firsty` and `type` were removed. Curves start at time 0 and
   survival 1. Use `survfit.args` for other options of `survfit()`.
+* `status` can be logical, for example `aes(status = status == 2)`.
 * Unclear coding of `status`, such as 0/1/2, is an error instead of silently losing
   observations.
 * Bands are drawn below all curves.

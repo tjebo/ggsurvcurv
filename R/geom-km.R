@@ -21,8 +21,8 @@
 #' @section Aesthetics:
 #' Required:
 #' * `time`: time of the event or of censoring.
-#' * `status`: numeric, 0 = censored and 1 = event, or 1 = censored and 2 = event.
-#'   See the section on coding.
+#' * `status`: 0/1, 1/2 or `FALSE`/`TRUE` for censored/event. See the section on
+#'   coding.
 #'
 #' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
 #' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
@@ -30,10 +30,11 @@
 #'
 #' @section Coding of status:
 #' The safest way is to state what counts as an event, for example
-#' `aes(status = as.numeric(status == 2))`. Otherwise, these codings are accepted:
+#' `aes(status = status == 2)`. Otherwise, these codings are accepted:
 #'
 #' | Values in the data | Censored | Event |
 #' |---|---|---|
+#' | `FALSE` and `TRUE` | `FALSE` | `TRUE` |
 #' | 0 and 1 | 0 | 1 |
 #' | 1 and 2 | 1 | 2 |
 #' | only 0 | all | none |
@@ -47,9 +48,8 @@
 #'   2 = death in [survival::pbc]. Beware that [survival::Surv()] accepts this with
 #'   only a warning: it takes 2 as the event, 1 as censored, and turns 0 into missing
 #'   values.
-#' * **Logical values, text and factors** are an error. Text and factors have no
-#'   natural event value, and ggplot2 would draw separate curves for `TRUE` and
-#'   `FALSE`.
+#' * **Text and factors** are an error, because it is not clear which value is the
+#'   event. Use for example `aes(status = outcome == "dead")`.
 #'
 #' If you treat a competing event as censored, such as a transplant when studying
 #' death, the curve no longer shows the actual proportion without the event.

@@ -97,8 +97,9 @@ death.
 \section{Coding of status}{
 
 The safest way is to state what counts as an event, for example
-\code{aes(status = as.numeric(status == 2))}. Otherwise, these codings are accepted:\tabular{lll}{
+\code{aes(status = status == 2)}. Otherwise, these codings are accepted:\tabular{lll}{
    Values in the data \tab Censored \tab Event \cr
+   \code{FALSE} and \code{TRUE} \tab \code{FALSE} \tab \code{TRUE} \cr
    0 and 1 \tab 0 \tab 1 \cr
    1 and 2 \tab 1 \tab 2 \cr
    only 0 \tab all \tab none \cr
@@ -114,9 +115,8 @@ all data in the layer, so this cannot happen to a single group or facet.
 2 = death in \link[survival:pbc]{survival::pbc}. Beware that \code{\link[survival:Surv]{survival::Surv()}} accepts this with
 only a warning: it takes 2 as the event, 1 as censored, and turns 0 into missing
 values.
-\item \strong{Logical values, text and factors} are an error. Text and factors have no
-natural event value, and ggplot2 would draw separate curves for \code{TRUE} and
-\code{FALSE}.
+\item \strong{Text and factors} are an error, because it is not clear which value is the
+event. Use for example \code{aes(status = outcome == "dead")}.
 }
 
 If you treat a competing event as censored, such as a transplant when studying
@@ -131,7 +131,7 @@ ggplot(survival::lung, aes(time = time, status = status)) +
   geom_surv(band = TRUE, ticks = TRUE)
 
 # More than two status values: state what counts as an event (here, death)
-ggplot(survival::pbc, aes(time = time, status = as.numeric(status == 2))) +
+ggplot(survival::pbc, aes(time = time, status = status == 2)) +
   geom_surv()
 
 \dontshow{if (requireNamespace("dplyr", quietly = TRUE)) withAutoprint(\{ # examplesIf}

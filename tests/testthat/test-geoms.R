@@ -104,8 +104,8 @@ test_that("status coding is shared by all groups", {
   expect_equal(out$y[out$group == 1], rep(1, 4))
   expect_equal(recode_status(c(2, 2)), c(1, 1))
   expect_equal(recode_status(c(0, 1, NA)), c(0, 1, NA))
-  for (bad in list(0:2, c(0, 2), c(TRUE, FALSE), c("0", "1"), factor(0:1))) {
-    expect_error(recode_status(bad), "must be numeric, either 0 = censored")
+  for (bad in list(0:2, c(0, 2), c("0", "1"), factor(0:1))) {
+    expect_error(recode_status(bad), "must be 0/1, 1/2 or FALSE/TRUE")
   }
   expect_error(recode_status(0:2), "integer with the values: 0, 1, 2")
 })
@@ -140,4 +140,29 @@ test_that("geom_surv() gives the same result as the specific geoms", {
   expect_equal(unique(layer_data(p)$linewidth), 2)
   expect_error(geom_surv(method = "cox"), "should be one of")
   expect_error(ggplotGrob(ic + geom_surv()), "status")
+})
+
+test_that("a logical status gives the same curves as a numeric one", {
+  d <- transform(lung, sex = factor(sex), dead = status == 2)
+  d$ecog <- factor(d$ph.ecog) # has a missing value
+  same <- function(mapping, extra = NULL) {
+    a <- ggplot(d, aes(time = time, status = dead)) + mapping + geom_km(band = TRUE) + extra
+    b <- ggplot(d, aes(time = time, status = status)) + mapping + geom_km(band = TRUE) + extra
+    expect_no_warning(a <- layer_data(a))
+    expect_equal(a, layer_data(b), ignore_attr = TRUE)
+  }
+  same(aes())
+  same(aes(colour = sex))
+  same(aes(group = sex))
+  same(aes(group = ph.ecog))
+  same(aes(colour = sex, linetype = ecog))
+  same(aes(), facet_wrap(~sex))
+
+  all_censored <- ggplot(data.frame(t = 1:3, s = FALSE), aes(time = t, status = s))
+  expect_equal(layer_data(all_censored + geom_km())$y, rep(1, 4))
+  d$dead[1] <- NA
+  expect_warning(
+    x <- layer_data(ggplot(d, aes(time = time, status = dead)) + geom_km()), "Removed 1 row"
+  )
+  expect_equal(unique(x$group), -1)
 })

@@ -49,6 +49,7 @@ StatKm <- ggproto("StatKm", Stat,
   ),
   setup_params = function(data, params) check_params(params),
   setup_data = function(data, params) {
+    if (is.logical(data$status)) data <- ungroup_status(data)
     data$status <- recode_status(data$status)
     data
   },
@@ -122,17 +123,37 @@ check_params <- function(params) {
 # Returns 0 = censored, 1 = event. Needs the data of all groups: a group in which
 # everyone is censored looks like a group of events if 1/2 coding is not known.
 recode_status <- function(status) {
+  if (is.logical(status)) return(as.numeric(status))
   values <- unique(status[!is.na(status)])
   if (is.numeric(status) && all(values %in% c(0, 1))) return(status)
   if (is.numeric(status) && all(values %in% c(1, 2))) return(status - 1)
 
   shown <- paste(utils::head(sort(values), 5), collapse = ", ")
-  stop("`status` must be numeric, either 0 = censored and 1 = event, or ",
-    "1 = censored and 2 = event.\n",
+  stop("`status` must be 0/1, 1/2 or FALSE/TRUE (censored/event).\n",
     "It is ", class(status)[1], " with the values: ", shown,
     if (length(values) > 5) ", ...", ".\n",
     "State what counts as an event, for example ",
-    "`aes(status = as.numeric(status == 2))`.", call. = FALSE)
+    "`aes(status = status == 2)`.", call. = FALSE)
+}
+
+# ggplot2 groups by all discrete variables, including a logical status. This would
+# draw separate curves for TRUE and FALSE, so group again without status.
+ungroup_status <- function(data) {
+  discrete <- names(data)[vapply(data, function(x) {
+    is.factor(x) || is.character(x) || is.logical(x)
+  }, logical(1))]
+  discrete <- setdiff(discrete, c("PANEL", "label", "group"))
+  code <- function(columns) {
+    if (length(columns) == 0) return(rep(-1L, nrow(data)))
+    columns <- lapply(data[columns], addNA)
+    as.integer(interaction(columns, drop = TRUE, lex.order = TRUE))
+  }
+  # Only replace the automatic groups, not a group set by the user
+  pairs <- unique(data.frame(automatic = code(discrete), group = data$group))
+  if (!anyDuplicated(pairs$automatic) && !anyDuplicated(pairs$group)) {
+    data$group <- code(setdiff(discrete, "status"))
+  }
+  data
 }
 
 survival_trans <- function(trans) {

@@ -22,6 +22,7 @@
 #' the same result.
 #'
 #' @inheritSection geom_km Coding of status
+#' @inheritSection geom_km Transformations
 #'
 #' @section One row per individual:
 #' The data must have exactly one row for each individual in a curve. Data in long

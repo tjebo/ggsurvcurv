@@ -125,6 +125,37 @@ If you treat a competing event as censored, such as a transplant when studying
 death, the curve no longer shows the actual proportion without the event.
 }
 
+\section{Transformations}{
+
+By default, the curve shows the survival probability S(t), the proportion without the
+event up to time t. \code{trans} shows the same estimate in another way:\tabular{llll}{
+   \code{trans} \tab Shows \tab Formula \tab Use it to \cr
+   \code{"identity"} \tab Survival probability \tab S(t) \tab show who is still without the event \cr
+   \code{"event"} \tab Cumulative events \tab 1 - S(t) \tab show who had the event, in particular if events are rare \cr
+   \code{"cumhaz"} \tab Cumulative hazard \tab -log(S(t)) \tab see how the event rate changes over time \cr
+   \code{"cloglog"} \tab Complementary log-log \tab log(-log(S(t))) \tab check the proportional hazards assumption \cr
+}
+
+\itemize{
+\item \strong{\code{"event"}} starts at 0 and rises. If there are competing events, such as death
+from another cause, it overestimates the proportion with the event.
+\item \strong{\code{"cumhaz"}}: the slope is the event rate (hazard). A straight line means a
+constant rate, and a curve that gets steeper means a rising rate. The values are not
+probabilities and can be greater than 1.
+\item \strong{\code{"cloglog"}}: use it with a logarithmic time axis,
+\code{\link[ggplot2:scale_x_log10]{ggplot2::scale_x_log10()}}. If the hazards of the groups are proportional, as
+assumed by the Cox model, the curves have about the same vertical distance
+everywhere. Curves that converge or cross speak against it. The early part is based
+on few events and is often erratic. The curve starts at the first event, because the
+transformation is not defined for S(t) = 1.
+\item \strong{A function} takes the survival probability and must be monotonic, for example
+\code{trans = function(s) 100 * s} for percent.
+}
+
+The confidence limits are calculated for S(t) and then transformed. The axis title does
+not change with \code{trans}, so set it with \code{\link[ggplot2:labs]{ggplot2::labs()}}.
+}
+
 \examples{
 library(ggplot2)
 

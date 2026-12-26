@@ -59,6 +59,34 @@
 #' @inheritSection geom_surv One row per individual
 #' @inheritSection geom_surv Rows after the event
 #'
+#' @section Transformations:
+#' By default, the curve shows the survival probability S(t), the proportion without the
+#' event up to time t. `trans` shows the same estimate in another way:
+#'
+#' | `trans` | Shows | Formula | Use it to |
+#' |---|---|---|---|
+#' | `"identity"` | Survival probability | S(t) | show who is still without the event |
+#' | `"event"` | Cumulative events | 1 - S(t) | show who had the event, in particular if events are rare |
+#' | `"cumhaz"` | Cumulative hazard | -log(S(t)) | see how the event rate changes over time |
+#' | `"cloglog"` | Complementary log-log | log(-log(S(t))) | check the proportional hazards assumption |
+#'
+#' * **`"event"`** starts at 0 and rises. If there are competing events, such as death
+#'   from another cause, it overestimates the proportion with the event.
+#' * **`"cumhaz"`**: the slope is the event rate (hazard). A straight line means a
+#'   constant rate, and a curve that gets steeper means a rising rate. The values are not
+#'   probabilities and can be greater than 1.
+#' * **`"cloglog"`**: use it with a logarithmic time axis,
+#'   [ggplot2::scale_x_log10()]. If the hazards of the groups are proportional, as
+#'   assumed by the Cox model, the curves have about the same vertical distance
+#'   everywhere. Curves that converge or cross speak against it. The early part is based
+#'   on few events and is often erratic. The curve starts at the first event, because the
+#'   transformation is not defined for S(t) = 1.
+#' * **A function** takes the survival probability and must be monotonic, for example
+#'   `trans = function(s) 100 * s` for percent.
+#'
+#' The confidence limits are calculated for S(t) and then transformed. The axis title does
+#' not change with `trans`, so set it with [ggplot2::labs()].
+#'
 #' @section Computed variables:
 #' * `after_stat(time)`: time, starting at 0.
 #' * `after_stat(survival)`: estimate, after applying `trans`.
@@ -74,10 +102,9 @@
 #' @param ticks Draw ticks at the times of right-censored observations?
 #' @param level Confidence level of the band.
 #' @param conf.type Type of confidence interval, see [survival::survfit.formula()].
-#' @param trans Transformation of the survival probability S. One of
-#'   `"identity"`, `"event"` (1 - S), `"cumhaz"` (-log(S)) or `"cloglog"`
-#'   (log(-log(S))), or a monotonic function. The axis title does not change with
-#'   the transformation, so set it with [ggplot2::labs()].
+#' @param trans Transformation of the survival probability: `"identity"` (none),
+#'   `"event"`, `"cumhaz"`, `"cloglog"`, or a function. See the section on
+#'   transformations.
 #' @param survfit.args Named list of further arguments for
 #'   [survival::survfit.formula()], for example `list(start.time = 100)`.
 #' @param tick.shape,tick.size,tick.stroke,tick.colour Appearance of the ticks.
@@ -94,8 +121,14 @@
 #' p + geom_km()
 #' p + geom_km(band = TRUE, ticks = TRUE)
 #'
-#' # Cumulative incidence of the event
-#' p + geom_km(trans = "event", band = TRUE) + labs(y = "Cumulative events")
+#' # Transformations: who had the event
+#' p + geom_km(trans = "event") + labs(y = "Cumulative events")
+#'
+#' # The slope is the event rate
+#' p + geom_km(trans = "cumhaz") + labs(y = "Cumulative hazard")
+#'
+#' # Proportional hazards: about the same vertical distance everywhere
+#' p + geom_km(trans = "cloglog") + scale_x_log10() + labs(y = "log(-log(survival))")
 #'
 #' # More than two status values: 0 = censored, 1 = transplant, 2 = dead.
 #' # Add a column that states what counts as an event
@@ -156,6 +189,7 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 #'
 #' @inheritSection geom_surv One row per individual
 #' @inheritSection geom_surv Rows after the event
+#' @inheritSection geom_km Transformations
 #' @inheritSection geom_km Computed variables
 #' @inheritParams geom_km
 #' @return A ggplot2 layer.

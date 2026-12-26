@@ -100,10 +100,9 @@ to use \code{position_jitter()}, give the position as \code{"jitter"}.
 
 \item{conf.type}{Type of confidence interval, see \code{\link[survival:survfit.formula]{survival::survfit.formula()}}.}
 
-\item{trans}{Transformation of the survival probability S. One of
-\code{"identity"}, \code{"event"} (1 - S), \code{"cumhaz"} (-log(S)) or \code{"cloglog"}
-(log(-log(S))), or a monotonic function. The axis title does not change with
-the transformation, so set it with \code{\link[ggplot2:labs]{ggplot2::labs()}}.}
+\item{trans}{Transformation of the survival probability: \code{"identity"} (none),
+\code{"event"}, \code{"cumhaz"}, \code{"cloglog"}, or a function. See the section on
+transformations.}
 
 \item{survfit.args}{Named list of further arguments for
 \code{\link[survival:survfit.formula]{survival::survfit.formula()}}, for example \code{list(start.time = 100)}.}
@@ -196,6 +195,37 @@ treated as censored.
 Always use the \emph{first} row with the event, and ignore everything after it.
 Keeping the last row is only correct if follow-up ends with the event, as with
 death.
+}
+
+\section{Transformations}{
+
+By default, the curve shows the survival probability S(t), the proportion without the
+event up to time t. \code{trans} shows the same estimate in another way:\tabular{llll}{
+   \code{trans} \tab Shows \tab Formula \tab Use it to \cr
+   \code{"identity"} \tab Survival probability \tab S(t) \tab show who is still without the event \cr
+   \code{"event"} \tab Cumulative events \tab 1 - S(t) \tab show who had the event, in particular if events are rare \cr
+   \code{"cumhaz"} \tab Cumulative hazard \tab -log(S(t)) \tab see how the event rate changes over time \cr
+   \code{"cloglog"} \tab Complementary log-log \tab log(-log(S(t))) \tab check the proportional hazards assumption \cr
+}
+
+\itemize{
+\item \strong{\code{"event"}} starts at 0 and rises. If there are competing events, such as death
+from another cause, it overestimates the proportion with the event.
+\item \strong{\code{"cumhaz"}}: the slope is the event rate (hazard). A straight line means a
+constant rate, and a curve that gets steeper means a rising rate. The values are not
+probabilities and can be greater than 1.
+\item \strong{\code{"cloglog"}}: use it with a logarithmic time axis,
+\code{\link[ggplot2:scale_x_log10]{ggplot2::scale_x_log10()}}. If the hazards of the groups are proportional, as
+assumed by the Cox model, the curves have about the same vertical distance
+everywhere. Curves that converge or cross speak against it. The early part is based
+on few events and is often erratic. The curve starts at the first event, because the
+transformation is not defined for S(t) = 1.
+\item \strong{A function} takes the survival probability and must be monotonic, for example
+\code{trans = function(s) 100 * s} for percent.
+}
+
+The confidence limits are calculated for S(t) and then transformed. The axis title does
+not change with \code{trans}, so set it with \code{\link[ggplot2:labs]{ggplot2::labs()}}.
 }
 
 \section{Computed variables}{

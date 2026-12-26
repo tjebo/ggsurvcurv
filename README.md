@@ -265,14 +265,50 @@ followed |>
 
 ## Transformations
 
-`trans` can be `"event"`, `"cumhaz"`, `"cloglog"` or your own function:
+By default, the curve shows the survival probability S(t). `trans` shows the same
+estimate in another way:
+
+| `trans`     | Shows                 | Formula         | Use it to                                    |
+|-------------|-----------------------|-----------------|----------------------------------------------|
+| `"event"`   | Cumulative events     | 1 - S(t)        | show who had the event, in particular if events are rare |
+| `"cumhaz"`  | Cumulative hazard     | -log(S(t))      | see how the event rate changes over time     |
+| `"cloglog"` | Complementary log-log | log(-log(S(t))) | check the proportional hazards assumption    |
+
+**`"event"`** starts at 0 and rises. With competing events, such as death from another
+cause, it overestimates the proportion with the event.
 
 
 ``` r
 p + geom_km(trans = "event", band = TRUE) + labs(y = "Cumulative events")
 ```
 
-![plot of chunk trans](man/figures/README-trans-1.png)
+![plot of chunk trans-event](man/figures/README-trans-event-1.png)
+
+**`"cumhaz"`**: the slope is the event rate (hazard). A straight line means a constant
+rate. Here, the lines get steeper, so the rate rises over time. The values are not
+probabilities and can be greater than 1.
+
+
+``` r
+p + geom_km(trans = "cumhaz", band = TRUE) + labs(y = "Cumulative hazard")
+```
+
+![plot of chunk trans-cumhaz](man/figures/README-trans-cumhaz-1.png)
+
+**`"cloglog"`** is used with a logarithmic time axis. If the hazards are proportional, as
+assumed by the Cox model, the curves have about the same vertical distance everywhere.
+The early part is based on few events and is often erratic. Here, the curves move somewhat
+closer together over time, so the assumption deserves a closer look, for example with
+`survival::cox.zph()`.
+
+
+``` r
+p + geom_km(trans = "cloglog") + scale_x_log10() + labs(y = "log(-log(survival))")
+```
+
+![plot of chunk trans-cloglog](man/figures/README-trans-cloglog-1.png)
+
+You can also use your own function, for example `trans = function(s) 100 * s` for percent.
 
 ## Similar packages
 

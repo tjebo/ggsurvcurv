@@ -104,36 +104,28 @@ p + geom_surv(method = "km", band = TRUE)
 
 Survival curves need **one row per individual**, not one row per visit. In long
 format, every row counts as another person and the curve is wrong. This is easy to
-miss, because `survival::Surv()` and `survfit()` do not complain:
+miss, because `survival::Surv()` and `survfit()` do not complain. ggsurvcurv
+reminds you once per session.
 
-```{r long}
+If follow-up ends with the event, keep the last row of each individual:
+
+```{r long, message = FALSE}
+library(dplyr)
 long <- data.frame(
   patient = c("a", "a", "a", "b", "b", "c", "c", "c"),
   month = c(1, 2, 3, 1, 2, 1, 2, 3),
   event = c(0, 0, 1, 0, 1, 0, 0, 0)
 )
-one_row <- data.frame(
-  patient = c("a", "b", "c"), month = c(3, 2, 3), event = c(1, 1, 0)
-)
 
-library(survival)
-summary(survfit(Surv(month, event) ~ 1, data = long))$surv # wrong
-summary(survfit(Surv(month, event) ~ 1, data = one_row))$surv
+long |>
+  group_by(patient) |>
+  slice_max(month, n = 1, with_ties = FALSE)
 ```
 
-Map `id` to have this checked:
+For events noticed at visits, use `geom_icens()` with the last visit without and
+the first visit with the event:
 
-```{r id, error = TRUE, fig.show = "hide"}
-ggplot(long, aes(time = month, status = event, id = patient)) +
-  geom_km()
-```
-
-For events noticed at visits, summarise long data to the last visit without and
-the first visit with the event, and use `geom_icens()`:
-
-```{r summarise, message = FALSE}
-library(dplyr)
-
+```{r summarise}
 long |>
   group_by(patient) |>
   summarise(

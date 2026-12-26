@@ -155,9 +155,7 @@ the event:\tabular{lll}{
 }
 
 
-Optional: \code{id}, \code{colour}, \code{linewidth}, \code{linetype}, \code{fill}, \code{alpha} and \code{group}.
-\code{id} identifies the individuals and is used to check that each has only one
-row per curve.
+Optional: \code{colour}, \code{linewidth}, \code{linetype}, \code{fill}, \code{alpha} and \code{group}.
 \code{fill} and \code{alpha} only affect the band. Without \code{fill}, the band takes the
 colour of the curve.
 }
@@ -169,12 +167,11 @@ format, with one row per visit, give a wrong curve, because every row is
 counted as another individual. Neither \code{\link[survival:Surv]{survival::Surv()}} nor
 \code{\link[survival:survfit]{survival::survfit()}} notices this.
 
-Repeated rows cannot be recognised from the times alone. Map the optional
-aesthetic \code{id}, for example \code{aes(id = patient)}, and you get an error if an
-individual occurs more than once in the same curve. The same individual may
-occur in different groups or facets.
+If follow-up ends with the event, the last row of each individual is the one to
+keep for \code{\link[=geom_km]{geom_km()}}. If rows continue after the event, use the first row with
+the event instead. For \code{\link[=geom_icens]{geom_icens()}}, you need the last time without and the
+first time with the event. See the examples.
 
-The examples of \code{\link[=geom_surv]{geom_surv()}} show how to summarise data in long format.
 Start-stop data for time-dependent covariates are not supported.
 }
 

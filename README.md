@@ -29,10 +29,8 @@ lung <- survival::lung
 
 p <- ggplot(lung, aes(time = time, status = status, colour = factor(sex)))
 p + geom_km()
-#> Kaplan-Meier curves assume that:
-#> * The time of each event is known. If events are only known to lie between two time points, such as two visits, use `geom_icens()`.
-#> * The data have one row per individual. Map `id` to check this, for example `aes(id = patient)`.
-#> This message is shown once per session. To turn it off, use `options(ggsurvcurv.quiet = TRUE)`.
+#> Did you include only one row per individual? See ?geom_surv
+#> Kaplan-Meier needs exact event times. For events between two time points, use geom_icens()
 ```
 
 ![plot of chunk km](man/figures/README-km-1.png)
@@ -109,47 +107,37 @@ p + geom_surv(method = "km", band = TRUE)
 
 Survival curves need **one row per individual**, not one row per visit. In long
 format, every row counts as another person and the curve is wrong. This is easy to
-miss, because `survival::Surv()` and `survfit()` do not complain:
+miss, because `survival::Surv()` and `survfit()` do not complain. ggsurvcurv
+reminds you once per session.
+
+If follow-up ends with the event, keep the last row of each individual:
 
 
 ``` r
+library(dplyr)
 long <- data.frame(
   patient = c("a", "a", "a", "b", "b", "c", "c", "c"),
   month = c(1, 2, 3, 1, 2, 1, 2, 3),
   event = c(0, 0, 1, 0, 1, 0, 0, 0)
 )
-one_row <- data.frame(
-  patient = c("a", "b", "c"), month = c(3, 2, 3), event = c(1, 1, 0)
-)
 
-library(survival)
-summary(survfit(Surv(month, event) ~ 1, data = long))$surv # wrong
-#> [1] 0.8 0.4
-summary(survfit(Surv(month, event) ~ 1, data = one_row))$surv
-#> [1] 0.6666667 0.3333333
+long |>
+  group_by(patient) |>
+  slice_max(month, n = 1, with_ties = FALSE)
+#> # A tibble: 3 × 3
+#> # Groups:   patient [3]
+#>   patient month event
+#>   <chr>   <dbl> <dbl>
+#> 1 a           3     1
+#> 2 b           2     1
+#> 3 c           3     0
 ```
 
-Map `id` to have this checked:
+For events noticed at visits, use `geom_icens()` with the last visit without and
+the first visit with the event:
 
 
 ``` r
-ggplot(long, aes(time = month, status = event, id = patient)) +
-  geom_km()
-#> Error in `geom_km()`:
-#> ! Problem while computing stat.
-#> ℹ Error occurred in the 1st layer.
-#> Caused by error:
-#> ! Survival curves need one row per individual, but 3 `id` value(s) occur more than once in the same curve: a, b, c.
-#> Data in long format (one row per visit) must be summarised first, see `?geom_surv`.
-```
-
-For events noticed at visits, summarise long data to the last visit without and
-the first visit with the event, and use `geom_icens()`:
-
-
-``` r
-library(dplyr)
-
 long |>
   group_by(patient) |>
   summarise(

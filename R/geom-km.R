@@ -15,7 +15,7 @@
 #' late. Marking these individuals as right-censored is also wrong, because it
 #' discards their events.
 #'
-#' A message about these assumptions is shown once per session. Turn it off with
+#' A reminder is shown once per session. Turn it off with
 #' `options(ggsurvcurv.quiet = TRUE)`.
 #'
 #' @section Aesthetics:
@@ -25,9 +25,7 @@
 #'   2 = event. The coding is determined once from all data in the layer. If
 #'   every value is 1, all observations are taken to be events.
 #'
-#' Optional: `id`, `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
-#' `id` identifies the individuals and is used to check that each has only one
-#' row per curve.
+#' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
 #' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
 #' colour of the curve.
 #'
@@ -76,7 +74,7 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
                     survfit.args = list(), tick.shape = "|", tick.size = 3,
                     tick.stroke = 0.5, tick.colour = NULL, na.rm = FALSE,
                     show.legend = NA, inherit.aes = TRUE) {
-  if (identical(stat, "km")) inform_km()
+  inform_assumptions(km = identical(stat, "km"))
   layer(
     geom = GeomKm, mapping = mapping, data = data, stat = stat,
     position = position, show.legend = show.legend, inherit.aes = inherit.aes,
@@ -111,9 +109,7 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 #' | Right-censored | t | `NA` or `Inf` |
 #' | Left-censored | `NA` or `-Inf` | t |
 #'
-#' Optional: `id`, `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
-#' `id` identifies the individuals and is used to check that each has only one
-#' row per curve.
+#' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
 #' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
 #' colour of the curve.
 #'

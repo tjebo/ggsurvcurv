@@ -1,8 +1,8 @@
 #' Survival curves
 #'
 #' `geom_surv()` draws survival curves with the estimator chosen by `method`. It
-#' is a common front end to [geom_km()] and [geom_icens()] and gives the same
-#' result as calling them directly.
+#' is a wrapper around [geom_km()] and [geom_icens()] and gives the same result as
+#' calling them directly.
 #'
 #' @section Which method to use:
 #' * `"km"`: the Kaplan-Meier estimator, if the time of each event is known.
@@ -22,12 +22,11 @@
 #' counted as another individual. Neither [survival::Surv()] nor
 #' [survival::survfit()] notices this.
 #'
-#' Repeated rows cannot be recognised from the times alone. Map the optional
-#' aesthetic `id`, for example `aes(id = patient)`, and you get an error if an
-#' individual occurs more than once in the same curve. The same individual may
-#' occur in different groups or facets.
+#' If follow-up ends with the event, the last row of each individual is the one to
+#' keep for [geom_km()]. If rows continue after the event, use the first row with
+#' the event instead. For [geom_icens()], you need the last time without and the
+#' first time with the event. See the examples.
 #'
-#' The examples of [geom_surv()] show how to summarise data in long format.
 #' Start-stop data for time-dependent covariates are not supported.
 #'
 #' @inheritParams ggplot2::layer
@@ -49,21 +48,30 @@
 #' ggplot(visits, aes(time = last_without, time2 = first_with)) +
 #'   geom_surv(method = "turnbull", band = TRUE)
 #'
-#' # Long format, one row per visit: summarise to one row per individual
+#' @examplesIf requireNamespace("dplyr", quietly = TRUE)
+#' # Long format with several rows per individual: keep only one row each
+#' library(dplyr)
 #' long <- data.frame(
 #'   patient = c("a", "a", "a", "b", "b", "c", "c", "c"),
-#'   month = c(0, 3, 6, 0, 3, 0, 3, 6),
+#'   month = c(1, 2, 3, 1, 2, 1, 2, 3),
 #'   event = c(0, 0, 1, 0, 1, 0, 0, 0)
 #' )
-#' one_row <- do.call(rbind, lapply(split(long, long$patient), function(d) {
-#'   data.frame(
-#'     patient = d$patient[1],
-#'     last_without = max(-Inf, d$month[d$event == 0]),
-#'     first_with = min(Inf, d$month[d$event == 1])
-#'   )
-#' }))
-#' one_row
-#' ggplot(one_row, aes(time = last_without, time2 = first_with, id = patient)) +
+#'
+#' # Kaplan-Meier: the last row
+#' long |>
+#'   group_by(patient) |>
+#'   slice_max(month, n = 1, with_ties = FALSE) |>
+#'   ggplot(aes(time = month, status = event)) +
+#'   geom_surv()
+#'
+#' # Turnbull: the last visit without and the first visit with the event
+#' long |>
+#'   group_by(patient) |>
+#'   summarise(
+#'     last_without = max(-Inf, month[event == 0]),
+#'     first_with = min(Inf, month[event == 1])
+#'   ) |>
+#'   ggplot(aes(time = last_without, time2 = first_with)) +
 #'   geom_surv(method = "turnbull")
 geom_surv <- function(mapping = NULL, data = NULL,
                       method = c("km", "turnbull"), ...) {

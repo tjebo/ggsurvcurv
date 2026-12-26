@@ -6,7 +6,7 @@ stat_km <- function(mapping = NULL, data = NULL, geom = "km",
                     conf.type = "log", trans = "identity",
                     survfit.args = list(), na.rm = FALSE, show.legend = NA,
                     inherit.aes = TRUE) {
-  inform_km()
+  inform_assumptions(km = TRUE)
   layer(
     stat = StatKm, mapping = mapping, data = data, geom = geom,
     position = position, show.legend = show.legend, inherit.aes = inherit.aes,
@@ -25,6 +25,7 @@ stat_icens <- function(mapping = NULL, data = NULL, geom = "km",
                        conf.type = "log", trans = "identity",
                        survfit.args = list(), na.rm = FALSE, show.legend = NA,
                        inherit.aes = TRUE) {
+  inform_assumptions(km = FALSE)
   layer(
     stat = StatIcens, mapping = mapping, data = data, geom = geom,
     position = position, show.legend = show.legend, inherit.aes = inherit.aes,
@@ -41,8 +42,7 @@ stat_icens <- function(mapping = NULL, data = NULL, geom = "km",
 #' @export
 StatKm <- ggproto("StatKm", Stat,
   required_aes = c("time", "status"),
-  dropped_aes = c("time", "status", "id"),
-  aesthetics = function(self) c(ggproto_parent(Stat, self)$aesthetics(), "id"),
+  dropped_aes = c("time", "status"),
   default_aes = aes(
     x = after_stat(time), y = after_stat(survival),
     ymin = after_stat(lower), ymax = after_stat(upper)
@@ -50,7 +50,7 @@ StatKm <- ggproto("StatKm", Stat,
   setup_params = function(data, params) check_params(params),
   setup_data = function(data, params) {
     data$status <- recode_status(data$status)
-    check_id(data)
+    data
   },
   compute_group = function(data, scales, band = FALSE, level = 0.95,
                            conf.type = "log", trans = "identity",
@@ -69,9 +69,9 @@ StatIcens <- ggproto("StatIcens", Stat,
   # time and time2 are checked in setup_data(). As required_aes, ggplot2 would
   # drop every row with a missing value, and these are the censored observations.
   aesthetics = function(self) {
-    c(ggproto_parent(Stat, self)$aesthetics(), "time", "time2", "id")
+    c(ggproto_parent(Stat, self)$aesthetics(), "time", "time2")
   },
-  dropped_aes = c("time", "time2", "id"),
+  dropped_aes = c("time", "time2"),
   default_aes = StatKm$default_aes,
   setup_params = function(data, params) check_params(params),
   setup_data = function(data, params) {
@@ -97,7 +97,7 @@ StatIcens <- ggproto("StatIcens", Stat,
       warning("Removed ", sum(reversed), " row(s) where `time` is later than ",
         "`time2`.", call. = FALSE)
     }
-    check_id(data[!empty & !reversed, , drop = FALSE])
+    data[!empty & !reversed, , drop = FALSE]
   },
   compute_group = function(data, scales, band = FALSE, level = 0.95,
                            conf.type = "log", trans = "identity",

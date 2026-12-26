@@ -11,12 +11,13 @@ knitr::opts_chunk$set(
 
 # ggsurvcurv
 
-Survival curves as ordinary ggplot2 layers. There are two geoms:
+Survival curves as ordinary ggplot2 layers:
 
 - `geom_km()` draws Kaplan-Meier curves for right-censored data.
 - `geom_icens()` draws Turnbull estimates for interval-censored data.
+- `geom_surv()` covers both, with `method = "km"` or `method = "turnbull"`.
 
-Both can add a confidence band and ticks for censored observations. You keep
+All of them can add a confidence band and ticks for censored observations. You keep
 full control over scales, facets, themes and further layers.
 
 ## Installation
@@ -60,6 +61,40 @@ visits <- data.frame(
 
 ggplot(visits, aes(time = last_without, time2 = first_with)) +
   geom_icens(band = TRUE, ticks = TRUE)
+```
+
+## Which one should I use?
+
+It depends on how you know the event times:
+
+- **`geom_km()`** if you know when each event happened, such as a date of death.
+- **`geom_icens()`** if at least some events are only known to lie between two
+  time points, such as disease progression noticed at a clinic visit.
+
+Using `geom_km()` for the second kind of data, with the visit date as the event
+time, places events later than they really happened, so survival looks better
+than it was.
+
+Turnbull's estimator generalises Kaplan-Meier. `geom_icens()` can therefore also
+draw ordinary right-censored data: set `time2` equal to `time` for events, and to
+`NA` for censored observations. The curve is then the same as with `geom_km()`,
+with these practical differences:
+
+|              | `geom_km()`               | `geom_icens()`                             |
+|--------------|---------------------------|--------------------------------------------|
+| Aesthetics   | `time` and `status`       | `time` and `time2`                         |
+| Calculation  | exact                     | iterative: tiny numerical differences, and slower on large data |
+| Default band | Greenwood standard errors | robust standard errors                     |
+
+For the same type of band, use
+`geom_icens(band = TRUE, survfit.args = list(robust = FALSE))`.
+
+`geom_surv()` lets you choose the estimator with an argument. These two are
+equivalent:
+
+```{r surv, eval = FALSE}
+p + geom_km(band = TRUE)
+p + geom_surv(method = "km", band = TRUE)
 ```
 
 ## Transformations

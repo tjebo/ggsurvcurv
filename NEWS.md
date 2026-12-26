@@ -4,6 +4,8 @@
 * There are two geoms: `geom_km()` and `geom_icens()`. Confidence bands and
   censoring ticks are now options of both, `band = TRUE` and `ticks = TRUE`. This
   replaces `geom_kmband()`, `geom_kmticks()` and `geom_icetic()` and their stats.
+* `geom_surv()` is a common front end to both, with `method = "km"` or
+  `method = "turnbull"`.
 * `geom_icens()` can draw a confidence band.
 * The transformations `"event"`, `"cumhaz"` and `"cloglog"` work again.
 * Groups in which everyone is censored are no longer drawn as if everyone had an

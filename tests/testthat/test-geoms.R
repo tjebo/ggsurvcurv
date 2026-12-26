@@ -119,3 +119,20 @@ test_that("arguments reach survfit() and small groups work", {
   one <- ggplot(data.frame(time = 5, status = 0), aes(time = time, status = status))
   expect_no_warning(ggplotGrob(one + geom_km(band = TRUE, ticks = TRUE)))
 })
+
+test_that("geom_surv() gives the same result as the specific geoms", {
+  expect_equal(layer_data(km + geom_surv()), layer_data(km + geom_km()))
+  expect_equal(
+    layer_data(km + geom_surv(method = "km", band = TRUE, trans = "event")),
+    layer_data(km + geom_km(band = TRUE, trans = "event"))
+  )
+  expect_equal(
+    layer_data(ic + geom_surv(method = "turnbull", band = TRUE)),
+    layer_data(ic + geom_icens(band = TRUE))
+  )
+  p <- km + geom_surv(band = TRUE, ticks = TRUE, linewidth = 2)
+  expect_equal(n_grobs(p), 3)
+  expect_equal(unique(layer_data(p)$linewidth), 2)
+  expect_error(geom_surv(method = "cox"), "should be one of")
+  expect_error(ggplotGrob(ic + geom_surv()), "status")
+})

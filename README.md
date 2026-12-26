@@ -68,8 +68,8 @@ curve / table + plot_layout(heights = c(5, 1)) &
 comes from `theme_risktable()`, which is used by default. Change it by adding a
 `theme()`, or turn it off with `geom_risktable(theme = NULL)`.
 
-The number at risk is not defined for interval-censored data, so this is only for
-Kaplan-Meier curves.
+It also works for interval-censored data (see below). The numbers are then estimates,
+because it is not always known who already had the event, and the title says so.
 
 ## Interval-censored data
 
@@ -99,8 +99,11 @@ liver <- survival::pbcseq |>
   mutate(treatment = ifelse(trt == 1, "D-penicillamine", "Placebo"))
 
 q <- ggplot(liver, aes(time = last_without, time2 = first_with, colour = treatment))
-q + geom_icens(band = TRUE, ticks = TRUE) +
+curve <- q + geom_icens(band = TRUE, ticks = TRUE) +
   labs(x = "Years", y = "Without enlarged liver")
+table <- q + geom_risktable(aes(y = treatment)) + scale_y_discrete(limits = rev)
+
+curve / table + plot_layout(heights = c(5, 1))
 ```
 
 ![plot of chunk icens](man/figures/README-icens-1.png)
@@ -124,17 +127,14 @@ later than they really happened, so survival looks better than it was.
 
 Turnbull's estimator generalises Kaplan-Meier. `geom_icens()` can therefore also
 draw ordinary right-censored data: set `time2` equal to `time` for events, and to
-`NA` for censored observations. The curve is then the same as with `geom_km()`,
-with these practical differences:
+`NA` for censored observations. The result is then the same as with `geom_km()`. With real
+intervals, there are some practical differences:
 
 |              | `geom_km()`               | `geom_icens()`                             |
 |--------------|---------------------------|--------------------------------------------|
 | Aesthetics   | `time` and `status`       | `time` and `time2`                         |
-| Calculation  | exact                     | iterative: tiny numerical differences, and slower on large data |
+| Calculation  | direct                    | iterative, slower on large data            |
 | Default band | Greenwood standard errors | robust standard errors                     |
-
-For the same type of band, use
-`geom_icens(band = TRUE, survfit.args = list(robust = FALSE))`.
 
 `geom_surv()` lets you choose the estimator with an argument.
 

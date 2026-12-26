@@ -31,14 +31,9 @@ test_that("geom_icens() matches survfit() for all types of censoring", {
 })
 
 test_that("geom_icens() equals geom_km() without interval censoring", {
-  # Interval data are fitted iteratively, so the results agree approximately.
-  # survfit() uses a robust variance for interval data unless told otherwise
   d <- transform(lung, end = ifelse(status == 2, time, NA))
-  a <- layer_data(ggplot(d, aes(time = time, time2 = end)) +
-    geom_icens(band = TRUE, survfit.args = list(robust = FALSE)))
-  b <- layer_data(km + geom_km(band = TRUE))
-  expect_equal(a[c("x", "y", "ymin", "ymax")], b[c("x", "y", "ymin", "ymax")],
-    tolerance = 1e-3)
+  a <- ggplot(d, aes(time = time, time2 = end)) + geom_icens(band = TRUE)
+  expect_equal(layer_data(a), layer_data(km + geom_km(band = TRUE)))
 })
 
 test_that("band and ticks are optional and draw no warnings", {

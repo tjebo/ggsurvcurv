@@ -59,7 +59,7 @@ noticed, not when it happened.
 
 Turnbull's estimator generalises Kaplan-Meier. If all event times are exact
 (\code{time2} equal to \code{time}, or \code{NA} for right-censored observations), both give
-the same curve, apart from small numerical differences.
+the same result.
 }
 
 \section{One row per individual}{

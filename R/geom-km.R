@@ -132,7 +132,12 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 #'
 #' The data do not determine how the curve falls within an interval. By
 #' convention of the survival package, it drops at the midpoint of the intervals
-#' where the estimate changes.
+#' where the estimate changes. Individuals who are left-censored before anyone else
+#' was observed are treated as having the event at `time2`.
+#'
+#' Without any intervals, the data are right-censored and the result is the same as with
+#' [geom_km()]. [survival::survfit()] itself gives a slightly different curve in this
+#' case, because it counts one individual too many (seen in survival 3.8-6).
 #'
 #' @section Aesthetics:
 #' Required are `time` and `time2`, the last time before and the first time after

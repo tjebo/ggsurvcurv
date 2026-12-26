@@ -63,9 +63,40 @@ test_that("facets are counted separately", {
   expect_equal(unname(first), as.integer(table(d$sex)))
 })
 
-test_that("interval-censored data are an error", {
-  p <- ggplot(d, aes(time = time, time2 = time)) + geom_risktable()
-  expect_error(ggplotGrob(p), "not defined for interval-censored")
+test_that("interval-censored data give the estimated number at risk", {
+  iv <- data.frame(
+    l = c(1, 2, 3, NA, 5, 6, 2, 7, 4, 8), r = c(3, 4, NA, 2, 7, NA, 2, 9, 6, NA)
+  )
+  at <- c(0, 2, 2.4, 3, 5, 8, 9)
+  fit <- survfit(Surv(l, r, type = "interval2") ~ 1, iv)
+  p <- ggplot(iv, aes(time = l, time2 = r)) + geom_risktable() +
+    scale_x_continuous(breaks = at, limits = c(0, 9))
+  expect_equal(labels(p), round(summary(fit, times = at, extend = TRUE)$n.risk))
+  expect_equal(ggplot_build(p)$plot$labels$title, "Estimated number at risk")
+
+  range <- function(p) ggplot_build(p)$layout$panel_params[[1]]$x.range
+  q <- ggplot(iv, aes(time = l, time2 = r))
+  expect_equal(range(q + geom_risktable()), range(q + geom_icens()))
+
+  # Exact event times: the same as the count
+  exact <- transform(d, end = ifelse(status == 2, time, NA))
+  a <- ggplot(exact, aes(time = time, time2 = end, y = sex)) + geom_risktable()
+  expect_equal(labels(a), expected(seq(0, 1000, 250)))
+})
+
+test_that("nobody is counted twice, whatever the type of censoring", {
+  first <- function(l, r) {
+    labels(ggplot(data.frame(l = l, r = r), aes(time = l, time2 = r)) + geom_risktable())[1]
+  }
+  expect_equal(first(1:5, 1:5), 5)
+  expect_equal(first(1:5, c(1, 2, NA, 4, NA)), 5)
+  expect_equal(first(1:5, c(1, 2, NA, 4, 6)), 5)
+  expect_equal(first(c(NA, 2:5), c(1, 2, NA, 4, NA)), 5)
+  expect_equal(first(1:5, rep(NA, 5)), 5)
+})
+
+test_that("time is required", {
+  expect_error(ggplotGrob(ggplot(d, aes(status = status)) + geom_risktable()), "time")
 })
 
 test_that("the theme is applied by default and can be changed", {
@@ -76,4 +107,5 @@ test_that("the theme is applied by default and can be changed", {
   expect_false(blank(p))
   expect_equal(ggplot_build(p)$plot$labels$title, "x")
   expect_equal(ggplot_build(base + geom_risktable())$plot$labels$title, "Number at risk")
+  expect_null(ggplot_build(base + geom_risktable(title = NULL))$plot$labels$title)
 })

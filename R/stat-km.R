@@ -104,11 +104,27 @@ StatIcens <- ggproto("StatIcens", Stat,
                            conf.type = "log", trans = "identity",
                            survfit.args = list()) {
     survival_steps(
-      Surv(data$time, data$time2, type = "interval2"),
+      interval_surv(data$time, data$time2),
       band, level, conf.type, trans, survfit.args
     )
   }
 )
+
+# Without any interval, this is right-censored data. survfit() would still use the
+# iterative method and count one individual too many (survival 3.8-6), which makes
+# the curve, its confidence limits and the number at risk slightly wrong. The same happens if the only other
+# observations are left-censored before all others. survfit() takes these as events at
+# `time2`, so they can be treated as such here.
+interval_surv <- function(time, time2) {
+  left <- is.na(time)
+  right <- is.na(time2)
+  exact <- !left & !right & time == time2
+  first <- !left | (time2 <= min(time[right], Inf) & time2 < min(time[exact], Inf))
+  if (all(left | right | exact) && all(first)) {
+    return(Surv(ifelse(left, time2, time), !right))
+  }
+  Surv(time, time2, type = "interval2")
+}
 
 check_params <- function(params) {
   level <- params$level

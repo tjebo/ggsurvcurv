@@ -9,7 +9,7 @@ geom_risktable(
   mapping = NULL,
   data = NULL,
   ...,
-  title = "Number at risk",
+  title = waiver(),
   theme = theme_risktable(),
   na.rm = FALSE,
   show.legend = FALSE,
@@ -41,7 +41,8 @@ from a \code{formula} (e.g. \code{~ head(.x, 10)}).}
 
 \item{...}{Other arguments passed on to \code{\link[ggplot2:layer]{ggplot2::layer()}}, such as \code{size = 3}.}
 
-\item{title}{Title of the table, or \code{NULL} for no title.}
+\item{title}{Title of the table, or \code{NULL} for no title. By default, "Number at risk",
+or "Estimated number at risk" for interval-censored data.}
 
 \item{theme}{The theme of the table, or \code{NULL} to keep the theme of the plot.}
 
@@ -62,7 +63,7 @@ that define both data and aesthetics and shouldn't inherit behaviour from
 the default plot specification, e.g. \code{\link[ggplot2:annotation_borders]{annotation_borders()}}.}
 }
 \value{
-\code{geom_risktable()} returns a list that can be added to a plot.
+\code{geom_risktable()} returns an object that can be added to a plot.
 \code{theme_risktable()} returns a theme.
 }
 \description{
@@ -72,11 +73,12 @@ the survival curve, for example with the patchwork package.
 }
 \details{
 The number at risk at time t is the number of individuals whose event or
-censoring time is t or later. It is counted when the plot is drawn, so it follows
-the breaks of the axis. Limits of the axis do not change the numbers.
+censoring time is t or later. For interval-censored data, it is an estimate, see
+below. The numbers follow the breaks of the axis, and the limits of the axis do not
+change them.
 
-\code{geom_risktable()} returns a list with the layer, a title, and
-\code{\link[=theme_risktable]{theme_risktable()}}, which makes the plot look like a table. Themes and labels
+\code{geom_risktable()} also adds a title and \code{\link[=theme_risktable]{theme_risktable()}}, which makes the plot
+look like a table. Themes and labels
 that you add \emph{after} \code{geom_risktable()} take precedence. A complete theme such as
 \code{\link[ggplot2:theme_bw]{ggplot2::theme_bw()}} replaces the table look, so add it before.
 }
@@ -89,11 +91,22 @@ both plots, see the examples.
 
 \section{Aesthetics}{
 
+For right-censored data, as in \code{\link[=geom_km]{geom_km()}}:
 \itemize{
 \item \code{time} (required): time of the event or of censoring.
-\item \code{y}: the groups, as a factor or text. Can be left out if there is only one group.
 \item \code{status}: not needed to count, but if it is mapped, individuals with a missing
-status are left out, as in \code{\link[=geom_km]{geom_km()}}.
+status are left out.
+}
+
+For interval-censored data, as in \code{\link[=geom_icens]{geom_icens()}}:
+\itemize{
+\item \code{time} and \code{time2} (both required): the last time before and the first time after
+the event.
+}
+
+For both:
+\itemize{
+\item \code{y}: the groups, as a factor or text. Can be left out if there is only one group.
 }
 
 Optional: \code{colour}, \code{size}, \code{family}, \code{fontface}, \code{alpha} and the other aesthetics of
@@ -102,8 +115,14 @@ Optional: \code{colour}, \code{size}, \code{family}, \code{fontface}, \code{alph
 
 \section{Interval-censored data}{
 
-The number at risk is not defined for interval-censored data, because it is not
-known who already had the event at a given time. Mapping \code{time2} is an error.
+For right-censored data, the number at risk is a count. For interval-censored data,
+it can only be estimated: if an event happened between month 3 and month 9, it is not
+known if this individual was still at risk in month 6. Turnbull's estimator divides
+such individuals among the possible times, which gives the expected number at risk.
+It is rounded to whole numbers, and the title is "Estimated number at risk".
+
+The estimate comes from the same model as the curve, so it is not independent
+information. If all event times are exact, it is the same as the count.
 }
 
 \section{One row per individual}{
@@ -141,6 +160,14 @@ curve / table + plot_layout(heights = c(5, 1))
 # & applies the breaks to both plots, and the numbers follow
 curve / table + plot_layout(heights = c(5, 1)) &
   scale_x_continuous(breaks = seq(0, 1000, 100))
+
+# Interval-censored data: estimated numbers
+visits <- data.frame(
+  last_without = c(0, 3, 3, 6, 6, 9, 9, 12, 12, 15),
+  first_with = c(3, 6, 9, 9, 12, 12, NA, 15, NA, NA)
+)
+q <- ggplot(visits, aes(time = last_without, time2 = first_with))
+(q + geom_icens()) / (q + geom_risktable()) + plot_layout(heights = c(5, 1))
 
 # Change the appearance
 table + theme(axis.text.y = element_text(face = "bold")) + labs(title = "At risk")

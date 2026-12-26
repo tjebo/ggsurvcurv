@@ -19,7 +19,7 @@
 #'
 #' Turnbull's estimator generalises Kaplan-Meier. If all event times are exact
 #' (`time2` equal to `time`, or `NA` for right-censored observations), both give
-#' the same curve, apart from small numerical differences.
+#' the same result.
 #'
 #' @inheritSection geom_km Coding of status
 #'

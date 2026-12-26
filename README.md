@@ -247,6 +247,30 @@ p + geom_km(trans = "event", band = TRUE) + labs(y = "Cumulative events")
 
 ![plot of chunk trans](man/figures/README-trans-1.png)
 
+## Similar packages
+
+Many packages draw survival curves with ggplot2. ggsurvcurv is for you if you want to
+build the plot yourself: the curve is an ordinary layer that is estimated from the data
+and aesthetics, like `geom_smooth()`. It works with facets, scales and other layers
+without fitting a model first.
+
+| Package | Approach | Consider it for |
+|---|---|---|
+| [ggsurvfit](https://CRAN.R-project.org/package=ggsurvfit) | Plots a fitted `survfit` object and adds elements with `+` | Publication-ready figures with risk tables |
+| [survminer](https://CRAN.R-project.org/package=survminer) | One function, `ggsurvplot()`, for a fitted `survfit` object | Complete figures with risk tables and p-values |
+| [GGally](https://CRAN.R-project.org/package=GGally) | One function, `ggsurv()`, for a fitted `survfit` object | A quick plot |
+| [ggquickeda](https://CRAN.R-project.org/package=ggquickeda) | Shiny app, also has `geom_km()`, `geom_kmband()` and `geom_kmticks()` | Exploring data interactively |
+| [ggplot2.utils](https://CRAN.R-project.org/package=ggplot2.utils) | Has `geom_km()` and `geom_km_ticks()` | Kaplan-Meier layers without a confidence band |
+| [surviveR](https://CRAN.R-project.org/package=surviveR) | Adds ready-made layers for several models | Cox and parametric models |
+| [pammtools](https://CRAN.R-project.org/package=pammtools) | `geom_surv()` and `geom_hazard()` draw estimates that you supply | Piecewise exponential additive models |
+
+ggsurvcurv does not draw risk tables. Packages that plot a `survfit` object can also show
+interval-censored data if you fit the model yourself. `geom_icens()` does this directly
+from the data.
+
+Some of these packages have functions of the same name. If you load several of them, use
+for example `ggsurvcurv::geom_km()`.
+
 ## Acknowledgements
 
 ggsurvcurv started in 2020 as a fork of [ggkm](https://github.com/sachsmc/ggkm) by
@@ -259,4 +283,4 @@ The package builds on [ggplot2](https://ggplot2.tidyverse.org/) and
 
 ## License
 
-MIT, see [LICENSE.md](LICENSE.md).
+MIT, see [LICENSE.md](https://github.com/tjebo/ggsurvcurv/blob/master/LICENSE.md).

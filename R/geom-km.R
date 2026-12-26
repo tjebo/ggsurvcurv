@@ -30,6 +30,7 @@
 #' colour of the curve.
 #'
 #' @inheritSection geom_surv One row per individual
+#' @inheritSection geom_surv Rows after the event
 #'
 #' @section Computed variables:
 #' * `after_stat(time)`: time, starting at 0.
@@ -89,8 +90,9 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 
 #' Survival curves for interval-censored data
 #'
-#' `geom_icens()` estimates and draws a survival curve when events are only known
-#' to have happened within a time interval, for example between two visits. It
+#' `geom_icens()` estimates and draws a survival curve for interval-censored data:
+#' events that are only known to have happened within a time interval, for example
+#' between two visits. It
 #' uses Turnbull's estimator as implemented in [survival::survfit.formula()]. As
 #' in [geom_km()], the confidence band and the ticks are optional.
 #'
@@ -114,6 +116,7 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 #' colour of the curve.
 #'
 #' @inheritSection geom_surv One row per individual
+#' @inheritSection geom_surv Rows after the event
 #' @inheritSection geom_km Computed variables
 #' @inheritParams geom_km
 #' @return A ggplot2 layer.

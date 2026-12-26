@@ -69,9 +69,11 @@ ggplot(visits, aes(time = last_without, time2 = first_with)) +
 
 It depends on how you know the event times:
 
-- **`geom_km()`** if you know when each event happened, such as a date of death.
-- **`geom_icens()`** if at least some events are only known to lie between two
-  time points, such as disease progression noticed at a clinic visit.
+- **`geom_km()`** for right-censored data: you know when each event happened, such
+  as a date of death.
+- **`geom_icens()`** for interval-censored data: at least some events are only
+  known to lie between two time points, such as disease progression noticed at a
+  clinic visit.
 
 **Kaplan-Meier needs exact event times.** It only allows for one kind of
 uncertainty: people who had no event until they were last seen
@@ -133,23 +135,66 @@ long |>
 #> 3 c           3     0
 ```
 
-For events noticed at visits, use `geom_icens()` with the last visit without and
-the first visit with the event:
+### Rows after the event
+
+**If individuals are still followed after their event, do not simply keep the last
+row.** The event is then placed too late, or lost if the later rows no longer show
+it, and nothing warns you. Here, patients a and b both have the event in month 2:
 
 
 ``` r
-long |>
+followed <- data.frame(
+  patient = c("a", "a", "a", "a", "b", "b", "b", "c", "c", "c"),
+  month = c(1, 2, 3, 4, 1, 2, 3, 1, 2, 3),
+  event = c(0, 1, 1, 1, 0, 1, 0, 0, 0, 0)
+)
+
+# Wrong: too late for a, lost for b
+followed |>
+  group_by(patient) |>
+  slice_max(month, n = 1, with_ties = FALSE)
+#> # A tibble: 3 × 3
+#> # Groups:   patient [3]
+#>   patient month event
+#>   <chr>   <dbl> <dbl>
+#> 1 a           4     1
+#> 2 b           3     0
+#> 3 c           3     0
+
+# Right: the first row with the event, otherwise the last row
+followed |>
   group_by(patient) |>
   summarise(
-    last_without = max(-Inf, month[event == 0]),
-    first_with = min(Inf, month[event == 1])
+    time = if (any(event == 1)) min(month[event == 1]) else max(month),
+    status = max(event)
   )
 #> # A tibble: 3 × 3
-#>   patient last_without first_with
-#>   <chr>          <dbl>      <dbl>
-#> 1 a                  2          3
-#> 2 b                  1          2
-#> 3 c                  3        Inf
+#>   patient  time status
+#>   <chr>   <dbl>  <dbl>
+#> 1 a           2      1
+#> 2 b           2      1
+#> 3 c           3      0
+```
+
+### Interval-censored data
+
+If events are noticed at visits, use the first visit with the event and the last
+visit without it before that:
+
+
+``` r
+followed |>
+  group_by(patient) |>
+  summarise(
+    first_with = min(Inf, month[event == 1]),
+    last_without = max(-Inf, month[event == 0 & month < first_with])
+  )
+#> # A tibble: 3 × 3
+#>   patient first_with last_without
+#>   <chr>        <dbl>        <dbl>
+#> 1 a                2            1
+#> 2 b                2            1
+#> 3 c              Inf            3
 ```
 
 ## Transformations

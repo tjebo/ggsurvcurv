@@ -186,13 +186,30 @@ The data must have exactly one row for each individual in a curve. Data in long
 format, with one row per visit, give a wrong curve, because every row is
 counted as another individual. Neither \code{\link[survival:Surv]{survival::Surv()}} nor
 \code{\link[survival:survfit]{survival::survfit()}} notices this.
+\itemize{
+\item For \code{\link[=geom_km]{geom_km()}}, keep the row with the event, or the last row of individuals
+without an event.
+\item For \code{\link[=geom_icens]{geom_icens()}} (interval-censored data), combine the last time without and
+the first time with the event in one row.
+}
 
-If follow-up ends with the event, the last row of each individual is the one to
-keep for \code{\link[=geom_km]{geom_km()}}. If rows continue after the event, use the first row with
-the event instead. For \code{\link[=geom_icens]{geom_icens()}}, you need the last time without and the
-first time with the event. See the examples.
+The examples of \code{\link[=geom_surv]{geom_surv()}} show both. Start-stop data for time-dependent
+covariates are not supported.
+}
 
-Start-stop data for time-dependent covariates are not supported.
+\section{Rows after the event}{
+
+Often, individuals are still followed after their event. \strong{Do not simply keep the
+last row in this case}, as this gives a wrong curve without any warning:
+\itemize{
+\item If later rows still have \code{status} 1, the event is placed too late.
+\item If later rows have \code{status} 0 again, the event is lost, and the individual is
+treated as censored.
+}
+
+Always use the \emph{first} row with the event, and ignore everything after it.
+Keeping the last row is only correct if follow-up ends with the event, as with
+death.
 }
 
 \examples{

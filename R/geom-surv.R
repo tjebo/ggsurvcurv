@@ -1,16 +1,21 @@
-#' Survival curves
+#' Survival curves for right-censored and interval-censored data
 #'
-#' `geom_surv()` draws survival curves with the estimator chosen by `method`. It
-#' is a wrapper around [geom_km()] and [geom_icens()] and gives the same result as
-#' calling them directly.
+#' `geom_surv()` draws survival curves with the estimator chosen by `method`:
+#' Kaplan-Meier for right-censored data, or Turnbull for interval-censored data.
+#' It is a wrapper around [geom_km()] and [geom_icens()] ("icens" is short for
+#' interval-censored) and gives the same result as calling them directly.
 #'
 #' @section Which method to use:
-#' * `"km"`: the Kaplan-Meier estimator, if the time of each event is known.
-#'   Individuals without an event may be right-censored. Needs
-#'   the aesthetics `time` and `status`. See [geom_km()].
-#' * `"turnbull"`: Turnbull's estimator, if some events are only known to have
-#'   happened between two time points. Needs the aesthetics `time` and `time2`.
-#'   See [geom_icens()].
+#' * `"km"`, for **right-censored data**: the time of each event is known exactly.
+#'   Individuals without an event are censored when they were last seen. Needs the
+#'   aesthetics `time` and `status`. See [geom_km()].
+#' * `"turnbull"`, for **interval-censored data**: some events are only known to
+#'   have happened between two time points, for example between two visits. Needs
+#'   the aesthetics `time` and `time2`. See [geom_icens()].
+#'
+#' If a condition is only noticed at visits, the data are interval-censored, even
+#' if the data set contains a single "event date". That date is when the event was
+#' noticed, not when it happened.
 #'
 #' Turnbull's estimator generalises Kaplan-Meier. If all event times are exact
 #' (`time2` equal to `time`, or `NA` for right-censored observations), both give
@@ -22,15 +27,28 @@
 #' counted as another individual. Neither [survival::Surv()] nor
 #' [survival::survfit()] notices this.
 #'
-#' If follow-up ends with the event, the last row of each individual is the one to
-#' keep for [geom_km()]. If rows continue after the event, use the first row with
-#' the event instead. For [geom_icens()], you need the last time without and the
-#' first time with the event. See the examples.
+#' * For [geom_km()], keep the row with the event, or the last row of individuals
+#'   without an event.
+#' * For [geom_icens()] (interval-censored data), combine the last time without and
+#'   the first time with the event in one row.
 #'
-#' Start-stop data for time-dependent covariates are not supported.
+#' The examples of [geom_surv()] show both. Start-stop data for time-dependent
+#' covariates are not supported.
+#'
+#' @section Rows after the event:
+#' Often, individuals are still followed after their event. **Do not simply keep the
+#' last row in this case**, as this gives a wrong curve without any warning:
+#' * If later rows still have `status` 1, the event is placed too late.
+#' * If later rows have `status` 0 again, the event is lost, and the individual is
+#'   treated as censored.
+#'
+#' Always use the *first* row with the event, and ignore everything after it.
+#' Keeping the last row is only correct if follow-up ends with the event, as with
+#' death.
 #'
 #' @inheritParams ggplot2::layer
-#' @param method The estimator, either `"km"` (the default) or `"turnbull"`.
+#' @param method The estimator, either `"km"` (the default, for right-censored data)
+#'   or `"turnbull"` (for interval-censored data).
 #' @param ... Other arguments of [geom_km()] and [geom_icens()], such as `band`,
 #'   `ticks`, `level` and `trans`, or fixed aesthetics such as `linewidth = 1`.
 #' @return A ggplot2 layer.
@@ -38,9 +56,11 @@
 #' @examples
 #' library(ggplot2)
 #'
+#' # Right-censored data: Kaplan-Meier
 #' ggplot(survival::lung, aes(time = time, status = status)) +
 #'   geom_surv(band = TRUE, ticks = TRUE)
 #'
+#' # Interval-censored data: Turnbull
 #' visits <- data.frame(
 #'   last_without = c(0, 3, 3, 6, 6, 9, 9, 12, 12, 15),
 #'   first_with = c(3, 6, 9, 9, 12, 12, NA, 15, NA, NA)
@@ -49,27 +69,50 @@
 #'   geom_surv(method = "turnbull", band = TRUE)
 #'
 #' @examplesIf requireNamespace("dplyr", quietly = TRUE)
-#' # Long format with several rows per individual: keep only one row each
+#' # Long format with several rows per individual: reduce to one row each
 #' library(dplyr)
+#'
+#' # 1. Follow-up ends with the event: keep the last row
 #' long <- data.frame(
 #'   patient = c("a", "a", "a", "b", "b", "c", "c", "c"),
 #'   month = c(1, 2, 3, 1, 2, 1, 2, 3),
 #'   event = c(0, 0, 1, 0, 1, 0, 0, 0)
 #' )
-#'
-#' # Kaplan-Meier: the last row
 #' long |>
 #'   group_by(patient) |>
 #'   slice_max(month, n = 1, with_ties = FALSE) |>
 #'   ggplot(aes(time = month, status = event)) +
 #'   geom_surv()
 #'
-#' # Turnbull: the last visit without and the first visit with the event
-#' long |>
+#' # 2. There are rows after the event: a and b both have the event in month 2
+#' followed <- data.frame(
+#'   patient = c("a", "a", "a", "a", "b", "b", "b", "c", "c", "c"),
+#'   month = c(1, 2, 3, 4, 1, 2, 3, 1, 2, 3),
+#'   event = c(0, 1, 1, 1, 0, 1, 0, 0, 0, 0)
+#' )
+#'
+#' # Wrong: the last row places the event of a too late and loses that of b
+#' followed |>
+#'   group_by(patient) |>
+#'   slice_max(month, n = 1, with_ties = FALSE)
+#'
+#' # Right: the first row with the event, otherwise the last row
+#' followed |>
 #'   group_by(patient) |>
 #'   summarise(
-#'     last_without = max(-Inf, month[event == 0]),
-#'     first_with = min(Inf, month[event == 1])
+#'     time = if (any(event == 1)) min(month[event == 1]) else max(month),
+#'     status = max(event)
+#'   ) |>
+#'   ggplot(aes(time = time, status = status)) +
+#'   geom_surv()
+#'
+#' # 3. Interval-censored: the first visit with the event, and the last visit
+#' # without it before that. Rows after the event are ignored.
+#' followed |>
+#'   group_by(patient) |>
+#'   summarise(
+#'     first_with = min(Inf, month[event == 1]),
+#'     last_without = max(-Inf, month[event == 0 & month < first_with])
 #'   ) |>
 #'   ggplot(aes(time = last_without, time2 = first_with)) +
 #'   geom_surv(method = "turnbull")

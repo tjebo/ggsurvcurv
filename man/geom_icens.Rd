@@ -155,9 +155,27 @@ the event:\tabular{lll}{
 }
 
 
-Optional: \code{colour}, \code{linewidth}, \code{linetype}, \code{fill}, \code{alpha} and \code{group}.
+Optional: \code{id}, \code{colour}, \code{linewidth}, \code{linetype}, \code{fill}, \code{alpha} and \code{group}.
+\code{id} identifies the individuals and is used to check that each has only one
+row per curve.
 \code{fill} and \code{alpha} only affect the band. Without \code{fill}, the band takes the
 colour of the curve.
+}
+
+\section{One row per individual}{
+
+The data must have exactly one row for each individual in a curve. Data in long
+format, with one row per visit, give a wrong curve, because every row is
+counted as another individual. Neither \code{\link[survival:Surv]{survival::Surv()}} nor
+\code{\link[survival:survfit]{survival::survfit()}} notices this.
+
+Repeated rows cannot be recognised from the times alone. Map the optional
+aesthetic \code{id}, for example \code{aes(id = patient)}, and you get an error if an
+individual occurs more than once in the same curve. The same individual may
+occur in different groups or facets.
+
+The examples of \code{\link[=geom_surv]{geom_surv()}} show how to summarise data in long format.
+Start-stop data for time-dependent covariates are not supported.
 }
 
 \section{Computed variables}{

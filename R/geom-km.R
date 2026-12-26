@@ -4,7 +4,19 @@
 #' data. A confidence band and ticks for censored observations are part of the
 #' same layer and can be switched on with `band` and `ticks`.
 #'
-#' For interval-censored data, see [geom_icens()].
+#' @section Event times must be known:
+#' Kaplan-Meier handles one kind of uncertainty: individuals who had no event
+#' *until they were last seen* (right-censoring). For everyone else, it takes the
+#' event time as exact.
+#'
+#' If an event is only noticed at a visit, it happened at some time since the
+#' previous visit. The data are then interval-censored, and [geom_icens()] is the
+#' appropriate choice. Using the visit date as the event time places events too
+#' late. Marking these individuals as right-censored is also wrong, because it
+#' discards their events.
+#'
+#' A message about these assumptions is shown once per session. Turn it off with
+#' `options(ggsurvcurv.quiet = TRUE)`.
 #'
 #' @section Aesthetics:
 #' Required:
@@ -13,9 +25,13 @@
 #'   2 = event. The coding is determined once from all data in the layer. If
 #'   every value is 1, all observations are taken to be events.
 #'
-#' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
+#' Optional: `id`, `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
+#' `id` identifies the individuals and is used to check that each has only one
+#' row per curve.
 #' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
 #' colour of the curve.
+#'
+#' @inheritSection geom_surv One row per individual
 #'
 #' @section Computed variables:
 #' * `after_stat(time)`: time, starting at 0.
@@ -60,6 +76,7 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
                     survfit.args = list(), tick.shape = "|", tick.size = 3,
                     tick.stroke = 0.5, tick.colour = NULL, na.rm = FALSE,
                     show.legend = NA, inherit.aes = TRUE) {
+  if (identical(stat, "km")) inform_km()
   layer(
     geom = GeomKm, mapping = mapping, data = data, stat = stat,
     position = position, show.legend = show.legend, inherit.aes = inherit.aes,
@@ -94,10 +111,13 @@ geom_km <- function(mapping = NULL, data = NULL, stat = "km",
 #' | Right-censored | t | `NA` or `Inf` |
 #' | Left-censored | `NA` or `-Inf` | t |
 #'
-#' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
+#' Optional: `id`, `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
+#' `id` identifies the individuals and is used to check that each has only one
+#' row per curve.
 #' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
 #' colour of the curve.
 #'
+#' @inheritSection geom_surv One row per individual
 #' @inheritSection geom_km Computed variables
 #' @inheritParams geom_km
 #' @return A ggplot2 layer.

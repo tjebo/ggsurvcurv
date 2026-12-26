@@ -137,9 +137,22 @@ A ggplot2 layer.
 data. A confidence band and ticks for censored observations are part of the
 same layer and can be switched on with \code{band} and \code{ticks}.
 }
-\details{
-For interval-censored data, see \code{\link[=geom_icens]{geom_icens()}}.
+\section{Event times must be known}{
+
+Kaplan-Meier handles one kind of uncertainty: individuals who had no event
+\emph{until they were last seen} (right-censoring). For everyone else, it takes the
+event time as exact.
+
+If an event is only noticed at a visit, it happened at some time since the
+previous visit. The data are then interval-censored, and \code{\link[=geom_icens]{geom_icens()}} is the
+appropriate choice. Using the visit date as the event time places events too
+late. Marking these individuals as right-censored is also wrong, because it
+discards their events.
+
+A message about these assumptions is shown once per session. Turn it off with
+\code{options(ggsurvcurv.quiet = TRUE)}.
 }
+
 \section{Aesthetics}{
 
 Required:
@@ -150,7 +163,9 @@ Required:
 every value is 1, all observations are taken to be events.
 }
 
-Optional: \code{colour}, \code{linewidth}, \code{linetype}, \code{fill}, \code{alpha} and \code{group}.
+Optional: \code{id}, \code{colour}, \code{linewidth}, \code{linetype}, \code{fill}, \code{alpha} and \code{group}.
+\code{id} identifies the individuals and is used to check that each has only one
+row per curve.
 \code{fill} and \code{alpha} only affect the band. Without \code{fill}, the band takes the
 colour of the curve.
 }
@@ -165,6 +180,22 @@ colour of the curve.
 \item \code{after_stat(n.risk)}, \code{after_stat(n.event)}, \code{after_stat(n.censor)}: numbers
 at risk, with an event, and censored.
 }
+}
+
+\section{One row per individual}{
+
+The data must have exactly one row for each individual in a curve. Data in long
+format, with one row per visit, give a wrong curve, because every row is
+counted as another individual. Neither \code{\link[survival:Surv]{survival::Surv()}} nor
+\code{\link[survival:survfit]{survival::survfit()}} notices this.
+
+Repeated rows cannot be recognised from the times alone. Map the optional
+aesthetic \code{id}, for example \code{aes(id = patient)}, and you get an error if an
+individual occurs more than once in the same curve. The same individual may
+occur in different groups or facets.
+
+The examples of \code{\link[=geom_surv]{geom_surv()}} show how to summarise data in long format.
+Start-stop data for time-dependent covariates are not supported.
 }
 
 \examples{

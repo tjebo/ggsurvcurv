@@ -62,13 +62,21 @@
 #' ggplot(survival::lung, aes(time = time, status = status)) +
 #'   geom_surv(band = TRUE, ticks = TRUE)
 #'
-#' # More than two status values: state what counts as an event (here, death)
+#' @examplesIf requireNamespace("dplyr", quietly = TRUE)
+#' library(dplyr)
+#'
+#' # More than two status values: 0 = censored, 1 = transplant, 2 = dead.
+#' # Add a column that states what counts as an event
+#' survival::pbc |>
+#'   mutate(event = status == 2) |>
+#'   ggplot(aes(time = time, status = event)) +
+#'   geom_surv()
+#'
+#' # The same, without preparing the data
 #' ggplot(survival::pbc, aes(time = time, status = status == 2)) +
 #'   geom_surv()
 #'
-#' @examplesIf requireNamespace("dplyr", quietly = TRUE)
 #' # Long format with several rows per individual: reduce to one row each
-#' library(dplyr)
 #'
 #' # 1. Follow-up ends with the event: keep the last row
 #' long <- data.frame(

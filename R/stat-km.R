@@ -132,8 +132,8 @@ recode_status <- function(status) {
   stop("`status` must be 0/1, 1/2 or FALSE/TRUE (censored/event).\n",
     "It is ", class(status)[1], " with the values: ", shown,
     if (length(values) > 5) ", ...", ".\n",
-    "State what counts as an event, for example ",
-    "`aes(status = status == 2)`.", call. = FALSE)
+    "Add a column that states what counts as an event, for example ",
+    "`event = status == 2`, and use `aes(status = event)`.", call. = FALSE)
 }
 
 # ggplot2 groups by all discrete variables, including a logical status. This would

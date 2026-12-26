@@ -96,8 +96,9 @@ death.
 
 \section{Coding of status}{
 
-The safest way is to state what counts as an event, for example
-\code{aes(status = status == 2)}. Otherwise, these codings are accepted:\tabular{lll}{
+The safest way is to add a column that states what counts as an event, for
+example \code{mutate(event = status == 2)}, and to use \code{aes(status = event)}. The
+short form \code{aes(status = status == 2)} does the same. These codings are accepted:\tabular{lll}{
    Values in the data \tab Censored \tab Event \cr
    \code{FALSE} and \code{TRUE} \tab \code{FALSE} \tab \code{TRUE} \cr
    0 and 1 \tab 0 \tab 1 \cr
@@ -116,7 +117,8 @@ all data in the layer, so this cannot happen to a single group or facet.
 only a warning: it takes 2 as the event, 1 as censored, and turns 0 into missing
 values.
 \item \strong{Text and factors} are an error, because it is not clear which value is the
-event. Use for example \code{aes(status = outcome == "dead")}.
+event. Add for example a column
+\code{event = outcome == "dead"}.
 }
 
 If you treat a competing event as censored, such as a transplant when studying
@@ -130,13 +132,21 @@ library(ggplot2)
 ggplot(survival::lung, aes(time = time, status = status)) +
   geom_surv(band = TRUE, ticks = TRUE)
 
-# More than two status values: state what counts as an event (here, death)
+\dontshow{if (requireNamespace("dplyr", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+library(dplyr)
+
+# More than two status values: 0 = censored, 1 = transplant, 2 = dead.
+# Add a column that states what counts as an event
+survival::pbc |>
+  mutate(event = status == 2) |>
+  ggplot(aes(time = time, status = event)) +
+  geom_surv()
+
+# The same, without preparing the data
 ggplot(survival::pbc, aes(time = time, status = status == 2)) +
   geom_surv()
 
-\dontshow{if (requireNamespace("dplyr", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # Long format with several rows per individual: reduce to one row each
-library(dplyr)
 
 # 1. Follow-up ends with the event: keep the last row
 long <- data.frame(

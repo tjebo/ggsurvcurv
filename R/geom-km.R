@@ -29,8 +29,9 @@
 #' colour of the curve.
 #'
 #' @section Coding of status:
-#' The safest way is to state what counts as an event, for example
-#' `aes(status = status == 2)`. Otherwise, these codings are accepted:
+#' The safest way is to add a column that states what counts as an event, for
+#' example `mutate(event = status == 2)`, and to use `aes(status = event)`. The
+#' short form `aes(status = status == 2)` does the same. These codings are accepted:
 #'
 #' | Values in the data | Censored | Event |
 #' |---|---|---|
@@ -49,7 +50,8 @@
 #'   only a warning: it takes 2 as the event, 1 as censored, and turns 0 into missing
 #'   values.
 #' * **Text and factors** are an error, because it is not clear which value is the
-#'   event. Use for example `aes(status = outcome == "dead")`.
+#'   event. Add for example a column
+#'   `event = outcome == "dead"`.
 #'
 #' If you treat a competing event as censored, such as a transplant when studying
 #' death, the curve no longer shows the actual proportion without the event.
@@ -94,6 +96,13 @@
 #'
 #' # Cumulative incidence of the event
 #' p + geom_km(trans = "event", band = TRUE) + labs(y = "Cumulative events")
+#'
+#' # More than two status values: 0 = censored, 1 = transplant, 2 = dead.
+#' # Add a column that states what counts as an event
+#' pbc <- survival::pbc
+#' pbc$event <- pbc$status == 2
+#' ggplot(pbc, aes(time = time, status = event)) +
+#'   geom_km()
 geom_km <- function(mapping = NULL, data = NULL, stat = "km",
                     position = "identity", ..., band = FALSE, ticks = FALSE,
                     level = 0.95, conf.type = "log", trans = "identity",

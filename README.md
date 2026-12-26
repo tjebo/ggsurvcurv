@@ -126,12 +126,18 @@ q + geom_surv(method = "turnbull", band = TRUE)
 
 ## Coding of `status`
 
-`status` can be 0/1, 1/2 or `FALSE`/`TRUE` for censored/event. If in doubt, state what
-counts as an event:
+`status` can be 0/1, 1/2 or `FALSE`/`TRUE` for censored/event. If your
+data have other values, add a column that states what counts as an event:
 
 
 ``` r
 # survival::pbc has 0 = censored, 1 = transplant, 2 = dead
+survival::pbc |>
+  mutate(event = status == 2) |>
+  ggplot(aes(time = time, status = event)) +
+  geom_km()
+
+# The same, without preparing the data
 ggplot(survival::pbc, aes(time = time, status = status == 2)) +
   geom_km()
 ```

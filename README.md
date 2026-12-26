@@ -124,6 +124,21 @@ q + geom_icens(band = TRUE)
 q + geom_surv(method = "turnbull", band = TRUE)
 ```
 
+## Coding of `status`
+
+Use 0 = censored and 1 = event, or 1 = censored and 2 = event. If in doubt, state
+what counts as an event:
+
+
+``` r
+# survival::pbc has 0 = censored, 1 = transplant, 2 = dead
+ggplot(survival::pbc, aes(time = time, status = as.numeric(status == 2))) +
+  geom_km()
+```
+
+Any other coding is an error. `survival::Surv()` is less strict: with the values 0, 1
+and 2, it only gives a warning, takes 1 as censored and turns 0 into missing values.
+
 ## One row per individual
 
 Survival curves need **one row per individual**, not one row per visit. In long

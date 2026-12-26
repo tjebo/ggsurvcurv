@@ -94,12 +94,45 @@ Keeping the last row is only correct if follow-up ends with the event, as with
 death.
 }
 
+\section{Coding of status}{
+
+The safest way is to state what counts as an event, for example
+\code{aes(status = as.numeric(status == 2))}. Otherwise, these codings are accepted:\tabular{lll}{
+   Values in the data \tab Censored \tab Event \cr
+   0 and 1 \tab 0 \tab 1 \cr
+   1 and 2 \tab 1 \tab 2 \cr
+   only 0 \tab all \tab none \cr
+   only 1 \tab none \tab \strong{all} \cr
+   only 2 \tab none \tab all \cr
+}
+
+\itemize{
+\item \strong{Only 1} is ambiguous. If your data use 1/2 and you select individuals who
+are all censored, they are taken to be events. The coding is determined from
+all data in the layer, so this cannot happen to a single group or facet.
+\item \strong{More than two values} are an error, such as 0 = censored, 1 = transplant and
+2 = death in \link[survival:pbc]{survival::pbc}. Beware that \code{\link[survival:Surv]{survival::Surv()}} accepts this with
+only a warning: it takes 2 as the event, 1 as censored, and turns 0 into missing
+values.
+\item \strong{Logical values, text and factors} are an error. Text and factors have no
+natural event value, and ggplot2 would draw separate curves for \code{TRUE} and
+\code{FALSE}.
+}
+
+If you treat a competing event as censored, such as a transplant when studying
+death, the curve no longer shows the actual proportion without the event.
+}
+
 \examples{
 library(ggplot2)
 
 # Right-censored data: Kaplan-Meier
 ggplot(survival::lung, aes(time = time, status = status)) +
   geom_surv(band = TRUE, ticks = TRUE)
+
+# More than two status values: state what counts as an event (here, death)
+ggplot(survival::pbc, aes(time = time, status = as.numeric(status == 2))) +
+  geom_surv()
 
 \dontshow{if (requireNamespace("dplyr", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # Long format with several rows per individual: reduce to one row each

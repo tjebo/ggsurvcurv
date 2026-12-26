@@ -21,6 +21,8 @@
 #' (`time2` equal to `time`, or `NA` for right-censored observations), both give
 #' the same curve, apart from small numerical differences.
 #'
+#' @inheritSection geom_km Coding of status
+#'
 #' @section One row per individual:
 #' The data must have exactly one row for each individual in a curve. Data in long
 #' format, with one row per visit, give a wrong curve, because every row is
@@ -59,6 +61,10 @@
 #' # Right-censored data: Kaplan-Meier
 #' ggplot(survival::lung, aes(time = time, status = status)) +
 #'   geom_surv(band = TRUE, ticks = TRUE)
+#'
+#' # More than two status values: state what counts as an event (here, death)
+#' ggplot(survival::pbc, aes(time = time, status = as.numeric(status == 2))) +
+#'   geom_surv()
 #'
 #' @examplesIf requireNamespace("dplyr", quietly = TRUE)
 #' # Long format with several rows per individual: reduce to one row each

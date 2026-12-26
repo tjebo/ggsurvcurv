@@ -7,7 +7,7 @@ visits <- data.frame(
 )
 ic <- ggplot(visits, aes(time = l, time2 = r))
 
-n_grobs <- function(p) length(layer_grob(p)[[1]]$children[[1]]$children)
+n_grobs <- function(p) length(layer_grob(p)[[1]]$children)
 
 test_that("geom_km() matches survfit(), including the band", {
   fit <- survfit0(survfit(Surv(time, status) ~ 1, lung, conf.int = 0.9))
@@ -57,11 +57,12 @@ test_that("band and ticks are optional and draw no warnings", {
   expect_equal(n_grobs(km + geom_km(ticks = TRUE)), 2)
 })
 
-test_that("every group is drawn", {
+test_that("every group is drawn, with all bands below the curves", {
   p <- km + aes(colour = factor(sex)) + geom_km(band = TRUE, ticks = TRUE)
-  expect_length(layer_grob(p)[[1]]$children, 2)
+  drawn <- vapply(layer_grob(p)[[1]]$children, function(g) class(g)[1], "")
+  expect_equal(unname(drawn), c("gTree", "gTree", "polyline", "polyline", "points"))
   visits$g <- rep(c("a", "b"), 5)
-  expect_length(layer_grob(ggplot(visits, ic$mapping) + aes(colour = g) + geom_icens())[[1]]$children, 2)
+  expect_equal(n_grobs(ggplot(visits, ic$mapping) + aes(colour = g) + geom_icens()), 2)
 })
 
 test_that("ticks mark the right-censored observations", {
@@ -101,8 +102,12 @@ test_that("status coding is shared by all groups", {
   d <- data.frame(time = 1:6, status = c(1, 1, 1, 2, 2, 1), g = rep(c("a", "b"), each = 3))
   out <- layer_data(ggplot(d, aes(time = time, status = status, colour = g)) + geom_km())
   expect_equal(out$y[out$group == 1], rep(1, 4))
-  expect_error(recode_status(c(TRUE, FALSE)), "numeric")
-  expect_error(recode_status(0:2), "coded")
+  expect_equal(recode_status(c(2, 2)), c(1, 1))
+  expect_equal(recode_status(c(0, 1, NA)), c(0, 1, NA))
+  for (bad in list(0:2, c(0, 2), c(TRUE, FALSE), c("0", "1"), factor(0:1))) {
+    expect_error(recode_status(bad), "must be numeric, either 0 = censored")
+  }
+  expect_error(recode_status(0:2), "integer with the values: 0, 1, 2")
 })
 
 test_that("problems in the input are reported", {

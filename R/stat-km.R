@@ -122,14 +122,17 @@ check_params <- function(params) {
 # Returns 0 = censored, 1 = event. Needs the data of all groups: a group in which
 # everyone is censored looks like a group of events if 1/2 coding is not known.
 recode_status <- function(status) {
-  if (!is.numeric(status)) {
-    stop("`status` must be numeric: 0/1 or 1/2 (censored/event). ",
-      "Convert logical values with as.numeric().", call. = FALSE)
-  }
   values <- unique(status[!is.na(status)])
-  if (all(values %in% c(0, 1))) return(status)
-  if (all(values %in% c(1, 2))) return(status - 1)
-  stop("`status` must be coded as 0/1 or 1/2 (censored/event).", call. = FALSE)
+  if (is.numeric(status) && all(values %in% c(0, 1))) return(status)
+  if (is.numeric(status) && all(values %in% c(1, 2))) return(status - 1)
+
+  shown <- paste(utils::head(sort(values), 5), collapse = ", ")
+  stop("`status` must be numeric, either 0 = censored and 1 = event, or ",
+    "1 = censored and 2 = event.\n",
+    "It is ", class(status)[1], " with the values: ", shown,
+    if (length(values) > 5) ", ...", ".\n",
+    "State what counts as an event, for example ",
+    "`aes(status = as.numeric(status == 2))`.", call. = FALSE)
 }
 
 survival_trans <- function(trans) {

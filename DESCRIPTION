@@ -22,7 +22,8 @@ Depends:
     ggplot2 (>= 3.4.0)
 Imports:
     grid,
-    survival (>= 3.0)
+    survival (>= 3.0),
+    utils
 Suggests:
     dplyr (>= 1.0.0),
     testthat (>= 3.0.0)

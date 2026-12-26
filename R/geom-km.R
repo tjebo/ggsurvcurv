@@ -21,13 +21,38 @@
 #' @section Aesthetics:
 #' Required:
 #' * `time`: time of the event or of censoring.
-#' * `status`: numeric, either 0 = censored and 1 = event, or 1 = censored and
-#'   2 = event. The coding is determined once from all data in the layer. If
-#'   every value is 1, all observations are taken to be events.
+#' * `status`: numeric, 0 = censored and 1 = event, or 1 = censored and 2 = event.
+#'   See the section on coding.
 #'
 #' Optional: `colour`, `linewidth`, `linetype`, `fill`, `alpha` and `group`.
 #' `fill` and `alpha` only affect the band. Without `fill`, the band takes the
 #' colour of the curve.
+#'
+#' @section Coding of status:
+#' The safest way is to state what counts as an event, for example
+#' `aes(status = as.numeric(status == 2))`. Otherwise, these codings are accepted:
+#'
+#' | Values in the data | Censored | Event |
+#' |---|---|---|
+#' | 0 and 1 | 0 | 1 |
+#' | 1 and 2 | 1 | 2 |
+#' | only 0 | all | none |
+#' | only 1 | none | **all** |
+#' | only 2 | none | all |
+#'
+#' * **Only 1** is ambiguous. If your data use 1/2 and you select individuals who
+#'   are all censored, they are taken to be events. The coding is determined from
+#'   all data in the layer, so this cannot happen to a single group or facet.
+#' * **More than two values** are an error, such as 0 = censored, 1 = transplant and
+#'   2 = death in [survival::pbc]. Beware that [survival::Surv()] accepts this with
+#'   only a warning: it takes 2 as the event, 1 as censored, and turns 0 into missing
+#'   values.
+#' * **Logical values, text and factors** are an error. Text and factors have no
+#'   natural event value, and ggplot2 would draw separate curves for `TRUE` and
+#'   `FALSE`.
+#'
+#' If you treat a competing event as censored, such as a transplant when studying
+#' death, the curve no longer shows the actual proportion without the event.
 #'
 #' @inheritSection geom_surv One row per individual
 #' @inheritSection geom_surv Rows after the event
@@ -176,32 +201,34 @@ GeomKm <- ggproto("GeomKm", Geom,
   default_aes = aes(
     colour = "black", fill = NA, linewidth = 0.5, linetype = 1, alpha = 0.3
   ),
-  draw_group = function(data, panel_params, coord, band = FALSE, ticks = FALSE,
+  draw_panel = function(data, panel_params, coord, band = FALSE, ticks = FALSE,
                         tick.shape = "|", tick.size = 3, tick.stroke = 0.5,
                         tick.colour = NULL) {
-    data <- data[order(data$x), , drop = FALSE]
-    steps <- stairstep(data)
-    grobs <- list()
+    groups <- lapply(split(data, data$group), function(d) d[order(d$x), ])
+    bands <- marks <- list()
 
     if (band && all(c("ymin", "ymax") %in% names(data))) {
-      ribbon <- steps
-      ribbon$fill <- band_fill(data)[1]
-      ribbon$colour <- NA
-      grobs$band <- GeomRibbon$draw_panel(ribbon, panel_params, coord)
+      bands <- lapply(groups, function(d) {
+        ribbon <- stairstep(d)
+        ribbon$fill <- band_fill(d)[1]
+        ribbon$colour <- NA
+        GeomRibbon$draw_panel(ribbon, panel_params, coord)
+      })
     }
-    if (nrow(data) > 1) {
+    curves <- lapply(groups[vapply(groups, nrow, 1L) > 1], function(d) {
+      steps <- stairstep(d)
       steps$alpha <- NA
-      grobs$curve <- GeomPath$draw_panel(steps, panel_params, coord)
-    }
+      GeomPath$draw_panel(steps, panel_params, coord)
+    })
     if (ticks && any(data$n.censor > 0)) {
-      marks <- tick_data(
-        data[data$n.censor > 0, , drop = FALSE],
-        tick.shape, tick.size, tick.stroke, tick.colour
-      )
-      grobs$ticks <- GeomPoint$draw_panel(marks, panel_params, coord)
+      censored <- data[data$n.censor > 0, , drop = FALSE]
+      marks <- list(GeomPoint$draw_panel(
+        tick_data(censored, tick.shape, tick.size, tick.stroke, tick.colour),
+        panel_params, coord
+      ))
     }
-    # No fixed name: grid keeps only one of several grobs with the same name
-    do.call(grobTree, unname(grobs))
+    # All bands first, so that no band covers the curve of another group
+    do.call(grobTree, unname(c(bands, curves, marks)))
   },
   draw_key = function(data, params, size) {
     grobs <- list()
